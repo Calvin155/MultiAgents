@@ -23,6 +23,16 @@ They are sent to the AI model when you chat with those agents.
 
 Locked out? Run `node server/reset-password.ts <username>` to get a new password. With Docker, put `docker compose exec app` in front.
 
+## Research
+
+Researcher works in the background: it plans questions, searches, reads pages, keeps only facts whose quotes it can find on the page, then writes a report and checks it.
+One report runs at a time. A followed topic gets a new report every week.
+
+With Docker, searches use SearXNG, a private search service that starts beside the app. Without it, as on a laptop, only Wikipedia and Hacker News links are searched.
+Research topics are sent to the search sites and the AI models.
+
+Web pages can hide instructions meant to trick an AI, so agents with web access can't see saved personal information, can't reach the home network, and can only open links that came from you, a search or a news feed.
+
 ## Read aloud
 
 Every reply has a "Read aloud" button. "Voice settings" under the chat box sets the voice and speed, and can read new replies automatically.
@@ -67,6 +77,7 @@ Four optional extras in `agent.json`:
 
 - `"feeds": [{ "name": "BBC World", "url": "https://..." }]` gives the agent the latest headlines from those RSS feeds (refreshed every 10 minutes)
 - `"tools": ["weather"]` lets the agent look up live forecasts from Open-Meteo. Tools are defined in `server/tools.ts`
+- `"tools": ["web"]` lets the agent search and read the web. It can't be combined with `memory`
 - `"tools": ["pi"]` lets the agent check the health of the computer running the app. It can look but not change anything
 - `"memory": ["preference", "meal", "workout"]` lets the agent see and save those kinds of information about the person
 - `"output": "lesson"` saves its HTML replies as pages in `lessons/`. Delete a file there to remove a lesson

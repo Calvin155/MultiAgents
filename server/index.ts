@@ -9,7 +9,9 @@ import { LESSON_HEADERS, LESSONS_DIR, listLessons, saveLesson } from './lessons.
 import { newsBriefing } from './news.ts'
 import { chat, type ChatMessage, freeModels } from './openrouter.ts'
 import { memoryText, memoryTools } from './records.ts'
+import { finishedReport, research, startResearch } from './research.ts'
 import { TOOLS } from './tools.ts'
+import { webTools } from './web.ts'
 
 const PORT = Number(process.env.PORT || 3001)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -20,6 +22,7 @@ const app = express()
 app.use(express.json({ limit: '1mb' }))
 // Must come first: it also makes everything under /api need a login.
 app.use('/api', accounts)
+app.use('/api/research', research)
 
 app.get('/api/agents', async (_req, res) => {
   const { agents, problems } = await loadAgents()
@@ -35,11 +38,16 @@ app.get('/api/lessons', async (_req, res) => {
 })
 app.use('/lessons', requireUser, express.static(LESSONS_DIR, { setHeaders: (res) => res.setHeaders(new Map(Object.entries(LESSON_HEADERS))) }))
 
-async function instructions(agent: Agent, user: User): Promise<string> {
+async function instructions(agent: Agent, user: User, reportId: unknown): Promise<string> {
   const parts = [agent.prompt, `The date and time now is ${new Date().toString()}.`]
   if (agent.feeds.length > 0) parts.push(await newsBriefing(agent.feeds))
   if (agent.tools.includes(TOOLS.weather) && process.env.HOME_TOWN) {
     parts.push(`The household's home town is ${process.env.HOME_TOWN}.`)
+  }
+  if (agent.output === 'research') {
+    const found = finishedReport(user.id, Number(reportId))
+    if (!found) throw new UserError(404, 'That report no longer exists.')
+    parts.push(`# The report\nTopic: ${found.topic}\n\n${found.report}`)
   }
   if (agent.memory.length > 0) parts.push(memoryText(user.id, user.username, agent.memory))
   return parts.join('\n\n')
@@ -71,11 +79,16 @@ app.post('/api/agents/:id/chat', async (req, res) => {
   res.on('close', () => abort.abort())
 
   const user = res.locals.user as User
-  const tools = agent.memory.length > 0 ? [...agent.tools, ...memoryTools(user.id, agent.memory)] : agent.tools
   const send = (event: object) => res.write(`${JSON.stringify(event)}\n`)
 
   try {
-    const system = await instructions(agent, user)
+    const system = await instructions(agent, user, req.body?.report)
+    const tools = [...agent.tools]
+    if (agent.memory.length > 0) tools.push(...memoryTools(user.id, agent.memory))
+    if (agent.web) {
+      const said = messages.filter((m) => m.role === 'user').map((m) => m.content)
+      tools.push(...webTools([system, ...said].join('\n')))
+    }
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
     let reply = ''
@@ -126,6 +139,7 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
 
 app.listen(PORT, HOST, (err) => {
   if (err) throw err
+  startResearch()
   console.log(`Server on http://${HOST}:${PORT}`)
   if (!process.env.OPENROUTER_API_KEY) console.warn('OPENROUTER_API_KEY is empty: agents will load but cannot reply.')
 })

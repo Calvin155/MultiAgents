@@ -83,7 +83,7 @@ export async function* chat(
 }
 
 /** How many times an agent may use its tools before it has to answer. */
-const TOOL_ROUNDS = 3
+const TOOL_ROUNDS = 5
 
 /** One full answer from one model, running any tools it asks for along the way. */
 async function* answer(

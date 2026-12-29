@@ -4,7 +4,7 @@ export interface Agent {
   tagline: string
   color: string
   starters: string[]
-  output: 'chat' | 'lesson'
+  output: 'chat' | 'lesson' | 'research'
 }
 
 export interface Lesson {
@@ -30,6 +30,23 @@ export interface User {
   id: number
   username: string
   role: 'owner' | 'member'
+}
+
+export interface ResearchItem {
+  id: number
+  topic: string
+  status: 'queued' | 'running' | 'done' | 'failed' | 'stopped'
+  stage: string
+  created_at: number
+}
+
+export interface ResearchReport extends ResearchItem {
+  report: string
+}
+
+export interface ResearchList {
+  jobs: ResearchItem[]
+  follows: { id: number; topic: string; next_at: number }[]
 }
 
 export type Kind = 'preference' | 'meal' | 'workout'
@@ -78,6 +95,7 @@ export const fetchLessons = () => send<Lesson[]>('GET', '/api/lessons')
 export async function streamChat(
   agentId: string,
   messages: Message[],
+  report: string | undefined,
   signal: AbortSignal,
   on: { text: (text: string) => void; model: (model: string) => void; lesson: (lesson: Lesson) => void; restart: () => void; notice: (text: string) => void },
 ) {
@@ -85,7 +103,7 @@ export async function streamChat(
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })) }),
+    body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), report }),
   })
   if (!res.ok || !res.body) throw await failure(res)
 

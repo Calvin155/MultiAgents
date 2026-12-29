@@ -2,7 +2,8 @@
   "name": "Newsroom",
   "tagline": "World news, conflicts, AI, money and the economy",
   "color": "#f29bb8",
-  "starters": ["What are today's top stories?", "What's new in AI?", "How is the economy doing?", "Update me on current conflicts"],
+  "tools": ["web"],
+  "starters": ["What are today's top stories?", "What's new in AI agents?", "How is the economy doing?", "Update me on current conflicts"],
   "feeds": [
     { "name": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml" },
     { "name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml" },

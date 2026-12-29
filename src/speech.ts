@@ -136,6 +136,7 @@ export function spokenText(source: Element): string {
     el.append('\n')
   }
   return (copy.textContent ?? '')
+    .replace(/\[\d+\]/g, '')
     .replace(/https?:\/\/\S+/g, 'link')
     .replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, '')
     .split('\n')

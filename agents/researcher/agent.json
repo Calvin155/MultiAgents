@@ -1,0 +1,8 @@
+{
+  "name": "Researcher",
+  "tagline": "Looks into a topic and writes you a report with sources",
+  "color": "#ffb3a0",
+  "output": "research",
+  "tools": ["web"],
+  "starters": ["Sum this up in five points", "What is the weakest evidence here?", "What should I look into next?"]
+}

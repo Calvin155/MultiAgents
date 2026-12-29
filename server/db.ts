@@ -30,6 +30,24 @@ const UPGRADES = [
      details TEXT NOT NULL DEFAULT ''
    );
    CREATE INDEX records_by_user ON records (user_id, kind, date);`,
+  `CREATE TABLE follows (
+     id INTEGER PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     topic TEXT NOT NULL,
+     next_at INTEGER NOT NULL
+   );
+   CREATE TABLE research (
+     id INTEGER PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     follow_id INTEGER REFERENCES follows(id) ON DELETE SET NULL,
+     topic TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed', 'stopped')),
+     stage TEXT NOT NULL DEFAULT 'Waiting to start',
+     attempts INTEGER NOT NULL DEFAULT 0,
+     report TEXT NOT NULL DEFAULT '',
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX research_by_user ON research (user_id, created_at);`,
 ]
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }

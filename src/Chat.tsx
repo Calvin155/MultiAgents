@@ -23,9 +23,10 @@ function loadHistory(key: string, oldKey: string | null): Message[] {
 /** Lessons arrive as raw HTML, which is only worth showing once it is a finished page. */
 const isHtml = (text: string) => /^\s*(```(html)?\s*)?</i.test(text)
 
-export function Chat({ agent, user }: { agent: Agent; user: User }) {
-  const storageKey = `chat:${user.id}:${agent.id}`
-  const [messages, setMessages] = useState<Message[]>(() => loadHistory(storageKey, user.role === 'owner' ? `chat:${agent.id}` : null))
+/** With a reportId, the chat is about that one research report. */
+export function Chat({ agent, user, reportId }: { agent: Agent; user: User; reportId?: string }) {
+  const storageKey = `chat:${user.id}:${agent.id}${reportId ? `:${reportId}` : ''}`
+  const [messages, setMessages] = useState<Message[]>(() => loadHistory(storageKey, user.role === 'owner' && !reportId ? `chat:${agent.id}` : null))
   const [draft, setDraft] = useState('')
   const [reply, setReply] = useState<string | null>(null)
   const [model, setModel] = useState('')
@@ -110,7 +111,7 @@ export function Chat({ agent, user }: { agent: Agent; user: User }) {
     let lesson: Lesson | undefined
     const notices = new Set<string>()
     try {
-      await streamChat(agent.id, history, abort.signal, {
+      await streamChat(agent.id, history, reportId, abort.signal, {
         model: setModel,
         restart: () => {
           text = ''
@@ -166,7 +167,7 @@ export function Chat({ agent, user }: { agent: Agent; user: User }) {
   return (
     <main className="console" style={{ '--agent': agent.color } as CSSProperties}>
       <header className="console-top">
-        <a className="key" href="#/">Eject</a>
+        <a className="key" href={reportId ? `#/${agent.id}/${reportId}` : '#/'}>{reportId ? 'Report' : 'Eject'}</a>
         <h1>{agent.name}</h1>
         <button className="key" type="button" onClick={clear} disabled={busy || messages.length === 0}>
           Clear
@@ -187,7 +188,7 @@ export function Chat({ agent, user }: { agent: Agent; user: User }) {
         {empty && (
           <div className="intro">
             <Sprite seed={agent.id} />
-            <p>{agent.tagline}</p>
+            <p>{reportId ? 'Ask anything about this report.' : agent.tagline}</p>
             <ul>
               {agent.starters.map((starter) => (
                 <li key={starter}>
@@ -263,7 +264,7 @@ function SpokenReply({ id, text, notices = [] }: { id: string; text: string; not
     <div className="turn" ref={box}>
       <Reply text={text} />
       {notices.map((notice) => (
-        <p key={notice} className="saved">{notice}. <a href="#account">See all</a></p>
+        <p key={notice} className="saved">{notice}{/^(Saved|Deleted) /.test(notice) && <>. <a href="#account">See all</a></>}</p>
       ))}
       <SpeakButton
         id={id}
@@ -290,7 +291,7 @@ function LessonCard({ id, lesson, html }: { id: string; lesson: Lesson; html: st
   )
 }
 
-function Reply({ text }: { text: string }) {
+export function Reply({ text }: { text: string }) {
   return (
     <div className="from-agent">
       <Markdown

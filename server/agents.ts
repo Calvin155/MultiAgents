@@ -19,7 +19,9 @@ export interface Agent {
   /** Kinds of saved information this agent can see and add to */
   memory: Kind[]
   /** "lesson" saves HTML replies as pages in the lessons folder */
-  output: 'chat' | 'lesson'
+  output: 'chat' | 'lesson' | 'research'
+  /** Can search and read the web */
+  web: boolean
   prompt: string
 }
 
@@ -30,7 +32,12 @@ async function loadAgent(id: string): Promise<Agent> {
   const config = JSON.parse(await readFile(path.join(dir, 'agent.json'), 'utf8'))
   const prompt = (await readFile(path.join(dir, 'prompt.md'), 'utf8')).trim()
   if (!prompt) throw new Error('prompt.md is empty')
-  const tools = (Array.isArray(config.tools) ? config.tools : []).map((name: string) => {
+  const names: string[] = Array.isArray(config.tools) ? config.tools : []
+  const memory = Array.isArray(config.memory) ? KINDS.filter((kind) => config.memory.includes(kind)) : []
+  const web = names.includes('web')
+  // A web page could trick an agent into putting personal details in a search, so no agent gets both.
+  if (web && memory.length > 0) throw new Error('an agent cannot have both "web" and "memory"')
+  const tools = names.filter((name) => name !== 'web').map((name) => {
     if (!Object.hasOwn(TOOLS, name)) throw new Error(`there is no tool called "${name}"`)
     return TOOLS[name]
   })
@@ -43,8 +50,9 @@ async function loadAgent(id: string): Promise<Agent> {
     model: typeof config.model === 'string' ? config.model : undefined,
     feeds: Array.isArray(config.feeds) ? config.feeds : [],
     tools,
-    memory: Array.isArray(config.memory) ? KINDS.filter((kind) => config.memory.includes(kind)) : [],
-    output: config.output === 'lesson' ? 'lesson' : 'chat',
+    memory,
+    web,
+    output: config.output === 'lesson' || config.output === 'research' ? config.output : 'chat',
     prompt,
   }
 }

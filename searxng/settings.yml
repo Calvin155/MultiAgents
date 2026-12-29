@@ -1,0 +1,10 @@
+# Private web search for the agents. Only the app can reach it, from inside Docker.
+use_default_settings: true
+server:
+  # SearXNG insists on changing this. It protects nothing here, as the service is not exposed.
+  secret_key: "not-exposed-outside-docker"
+  limiter: false
+search:
+  formats:
+    - html
+    - json

@@ -11,6 +11,7 @@ services:
       HOST: 0.0.0.0
       PORT: 3001
       TZ: ${TZ:-Europe/London}
+      SEARXNG_URL: http://search:8080
     ports:
       # BIND=127.0.0.1 in .env closes the plain http address, leaving only Tailscale's https
       - "${BIND:-0.0.0.0}:${PORT:-3001}:3001"
@@ -22,6 +23,19 @@ services:
       # Accounts and saved personal data
       - data:/app/data
     cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
+
+  # Private web search. It has no "ports", so only the app can reach it
+  search:
+    image: searxng/searxng:latest
+    container_name: multi-agents-search
+    restart: unless-stopped
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     security_opt: ["no-new-privileges:true"]
     logging:
       options:

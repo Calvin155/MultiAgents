@@ -3,6 +3,7 @@ import { Account } from './Account.tsx'
 import { fetchRoster, LOGGED_OUT, type Roster, send, type User } from './api.ts'
 import { Chat } from './Chat.tsx'
 import { Login } from './Login.tsx'
+import { Research } from './Research.tsx'
 import { Shelf } from './Shelf.tsx'
 
 function subscribe(onChange: () => void) {
@@ -65,6 +66,11 @@ export function App() {
       />
     )
   }
-  const agent = roster.agents.find((a) => `#/${encodeURIComponent(a.id)}` === hash)
-  return agent ? <Chat key={agent.id} agent={agent} user={user} /> : <Shelf roster={roster} user={user} />
+  // #/agent, or for research #/agent/report and #/agent/report/ask
+  const [, agentId, reportId, action] = hash.split('/')
+  const agent = roster.agents.find((a) => encodeURIComponent(a.id) === agentId)
+  if (!agent) return <Shelf roster={roster} user={user} />
+  if (agent.output !== 'research') return <Chat key={agent.id} agent={agent} user={user} />
+  if (reportId && action === 'ask') return <Chat key={hash} agent={agent} user={user} reportId={reportId} />
+  return <Research agent={agent} reportId={reportId} />
 }
