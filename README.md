@@ -13,6 +13,21 @@ Needs Node 22.18 or newer.
 To try it on your phone, run `npm run dev:phone` instead and open the `Network` address it prints.
 Your phone must be on the same Wi-Fi. Anyone on that network can use the app while it runs.
 
+## Accounts and saved information
+
+The first person to open the app creates the owner account, so do that as soon as it is running.
+The owner adds accounts for other people from their account page, which opens from the username on the agent shelf.
+
+Preferences, meals and workouts are saved per person in a SQLite database, `data/app.db`. Agents with a `memory` setting can read and add to them.
+They are sent to the AI model when you chat with those agents.
+
+Locked out? Run `node server/reset-password.ts <username>` to get a new password. With Docker, put `docker compose exec app` in front.
+
+## Read aloud
+
+Every reply has a "Read aloud" button. "Voice settings" under the chat box sets the voice and speed, and can read new replies automatically.
+It uses the voices on each phone or computer, so the settings are saved per device.
+
 ## Settings
 
 Create a file called `.env` in the project folder. It holds your API key, so it is never uploaded to GitHub.
@@ -48,10 +63,11 @@ Make a folder in `agents/` with two files, then refresh the page:
 
 `model` is optional and is tried before the ones in `.env`. Paid models are ignored.
 
-Three optional extras in `agent.json`:
+Four optional extras in `agent.json`:
 
 - `"feeds": [{ "name": "BBC World", "url": "https://..." }]` gives the agent the latest headlines from those RSS feeds (refreshed every 10 minutes)
 - `"tools": ["weather"]` lets the agent look up live forecasts from Open-Meteo. Tools are defined in `server/tools.ts`
+- `"memory": ["preference", "meal", "workout"]` lets the agent see and save those kinds of information about the person
 - `"output": "lesson"` saves its HTML replies as pages in `lessons/`. Delete a file there to remove a lesson
 
 ## Run it on the Raspberry Pi with Docker
@@ -75,8 +91,9 @@ It starts again by itself when the Pi restarts, unless you stopped it.
 | Delete a lesson | `docker compose exec app rm lessons/<file>.html` |
 
 - New or edited agents in `agents/` only need a page refresh
-- `docker compose down -v` also deletes every saved lesson
+- `docker compose down -v` also deletes every account, all saved information and every lesson
+- To back up the database, run `docker compose stop`, then `docker compose cp app:/app/data ./backup`, then `docker compose start`. Keep the copy private
 - To change the port, set `PORT` in `.env`. For another time zone, add a line like `TZ=Europe/Dublin`
 
-There is no login, so keep it on your home network and don't forward the port on your router.
+It uses plain `http`, so keep it on your home network and don't forward the port on your router.
 Chats are saved in each browser. Lessons are saved on the server, so everyone at home can open them.

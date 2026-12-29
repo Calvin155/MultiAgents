@@ -1,10 +1,13 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import express from 'express'
+import express, { type NextFunction, type Request, type Response } from 'express'
+import { accounts } from './accounts.ts'
 import { type Agent, loadAgents } from './agents.ts'
+import { requireUser, type User, UserError } from './auth.ts'
 import { LESSON_HEADERS, LESSONS_DIR, listLessons, saveLesson } from './lessons.ts'
 import { newsBriefing } from './news.ts'
 import { chat, type ChatMessage, freeModels } from './openrouter.ts'
+import { memoryText, memoryTools } from './records.ts'
 import { TOOLS } from './tools.ts'
 
 const PORT = Number(process.env.PORT || 3001)
@@ -14,6 +17,8 @@ const MAX_HISTORY = 30
 
 const app = express()
 app.use(express.json({ limit: '1mb' }))
+// Must come first: it also makes everything under /api need a login.
+app.use('/api', accounts)
 
 app.get('/api/agents', async (_req, res) => {
   const { agents, problems } = await loadAgents()
@@ -27,14 +32,15 @@ app.get('/api/agents', async (_req, res) => {
 app.get('/api/lessons', async (_req, res) => {
   res.json(await listLessons())
 })
-app.use('/lessons', express.static(LESSONS_DIR, { setHeaders: (res) => res.setHeaders(new Map(Object.entries(LESSON_HEADERS))) }))
+app.use('/lessons', requireUser, express.static(LESSONS_DIR, { setHeaders: (res) => res.setHeaders(new Map(Object.entries(LESSON_HEADERS))) }))
 
-async function instructions(agent: Agent): Promise<string> {
+async function instructions(agent: Agent, user: User): Promise<string> {
   const parts = [agent.prompt, `The date and time now is ${new Date().toString()}.`]
   if (agent.feeds.length > 0) parts.push(await newsBriefing(agent.feeds))
   if (agent.tools.includes(TOOLS.weather) && process.env.HOME_TOWN) {
     parts.push(`The household's home town is ${process.env.HOME_TOWN}.`)
   }
+  if (agent.memory.length > 0) parts.push(memoryText(user.id, user.username, agent.memory))
   return parts.join('\n\n')
 }
 
@@ -63,16 +69,18 @@ app.post('/api/agents/:id/chat', async (req, res) => {
   const abort = new AbortController()
   res.on('close', () => abort.abort())
 
+  const user = res.locals.user as User
+  const tools = agent.memory.length > 0 ? [...agent.tools, ...memoryTools(user.id, agent.memory)] : agent.tools
   const send = (event: object) => res.write(`${JSON.stringify(event)}\n`)
 
   try {
-    const system = await instructions(agent)
+    const system = await instructions(agent, user)
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
     let reply = ''
     let cutOff = false
     const history: ChatMessage[] = [{ role: 'system', content: system }, ...messages]
-    for await (const event of chat(freeModels(agent.model), history, agent.tools, abort.signal)) {
+    for await (const event of chat(freeModels(agent.model), history, tools, abort.signal)) {
       if (event.type === 'cutoff') {
         cutOff = true
         continue
@@ -105,6 +113,15 @@ app.post('/api/agents/:id/chat', async (req, res) => {
 })
 
 if (existsSync(DIST)) app.use(express.static(DIST))
+
+app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) return next(err)
+  if (err instanceof UserError) return void res.status(err.status).json({ error: err.message })
+  // Express marks bad input, such as broken JSON, with its own 4xx status.
+  const status = (err as { status?: number })?.status ?? 500
+  if (status >= 500) console.error(err)
+  res.status(status).json({ error: status >= 500 ? 'Something went wrong on the server.' : 'That request was not valid.' })
+})
 
 app.listen(PORT, HOST, (err) => {
   if (err) throw err

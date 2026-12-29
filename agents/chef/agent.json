@@ -2,5 +2,6 @@
   "name": "Chef",
   "tagline": "Dinner from whatever is in the fridge",
   "color": "#f0785a",
+  "memory": ["preference", "meal"],
   "starters": ["I have eggs, rice and spinach", "A 20 minute dinner for four", "What can I use instead of buttermilk?"]
 }

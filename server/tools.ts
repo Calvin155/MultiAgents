@@ -3,13 +3,21 @@ export interface Tool {
   name: string
   description: string
   parameters: object
-  run(args: Record<string, unknown>, signal: AbortSignal): Promise<string>
+  /** Returns text for the model, plus an optional notice to show the person */
+  run(args: Record<string, unknown>, signal: AbortSignal): Promise<string | { text: string; notice: string }>
 }
 
+/** The first connection after a quiet spell sometimes stalls, so try again rather than wait. */
 async function getJson(url: string, signal: AbortSignal) {
-  const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) })
-  if (!res.ok) throw new Error(`the weather service returned ${res.status}`)
-  return res.json()
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) })
+      if (!res.ok) throw new Error(`the weather service returned ${res.status}`)
+      return await res.json()
+    } catch (err) {
+      if (signal.aborted || attempt === 3) throw err
+    }
+  }
 }
 
 interface Place {

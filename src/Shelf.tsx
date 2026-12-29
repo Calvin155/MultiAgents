@@ -1,5 +1,5 @@
 import { type CSSProperties, useState } from 'react'
-import type { Roster } from './api.ts'
+import type { Roster, User } from './api.ts'
 import { Sprite } from './Sprite.tsx'
 import { currentTheme, saveTheme } from './theme.ts'
 
@@ -20,12 +20,15 @@ function ThemeButton() {
   )
 }
 
-export function Shelf({ roster }: { roster: Roster }) {
+export function Shelf({ roster, user }: { roster: Roster; user: User }) {
   return (
     <main className="shelf">
       <header className="shelf-top">
         <h1>Pick an agent</h1>
-        <ThemeButton />
+        <nav className="shelf-buttons">
+          <a className="key" href="#account">{user.username}</a>
+          <ThemeButton />
+        </nav>
       </header>
       {!roster.ready && (
         <p className="notice">

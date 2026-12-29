@@ -17,10 +17,10 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY server ./server
 COPY agents ./agents
 COPY --from=build /app/dist ./dist
-# The app runs as a user without admin rights, who may only write lessons
-RUN mkdir lessons && chown node:node lessons
+# The app runs as a user without admin rights, who may only write lessons and the database
+RUN mkdir lessons data && chown node:node lessons data
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:3001/api/agents').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server/index.ts"]

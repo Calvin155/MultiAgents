@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Feed } from './news.ts'
+import { type Kind, KINDS } from './records.ts'
 import { type Tool, TOOLS } from './tools.ts'
 
 export interface Agent {
@@ -15,6 +16,8 @@ export interface Agent {
   feeds: Feed[]
   /** Things the agent can do, by their name in tools.ts */
   tools: Tool[]
+  /** Kinds of saved information this agent can see and add to */
+  memory: Kind[]
   /** "lesson" saves HTML replies as pages in the lessons folder */
   output: 'chat' | 'lesson'
   prompt: string
@@ -40,6 +43,7 @@ async function loadAgent(id: string): Promise<Agent> {
     model: typeof config.model === 'string' ? config.model : undefined,
     feeds: Array.isArray(config.feeds) ? config.feeds : [],
     tools,
+    memory: Array.isArray(config.memory) ? KINDS.filter((kind) => config.memory.includes(kind)) : [],
     output: config.output === 'lesson' ? 'lesson' : 'chat',
     prompt,
   }

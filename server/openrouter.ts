@@ -39,6 +39,8 @@ export type ChatEvent =
   | { type: 'model'; model: string }
   | { type: 'text'; text: string }
   | { type: 'cutoff' }
+  /** Something a tool did that the person should see */
+  | { type: 'notice'; text: string }
   /** The answer so far was lost: discard it, a new attempt follows. */
   | { type: 'restart' }
 
@@ -106,21 +108,25 @@ async function* answer(
     if (text) yield { type: 'restart' }
     history.push({ role: 'assistant', content: text, tool_calls: calls })
     const results = await Promise.all(calls.map((call) => runTool(call, tools, signal)))
-    calls.forEach((call, i) => history.push({ role: 'tool', tool_call_id: call.id, content: results[i] }))
+    for (const [i, result] of results.entries()) {
+      history.push({ role: 'tool', tool_call_id: calls[i].id, content: result.text })
+      if (result.notice) yield { type: 'notice', text: result.notice }
+    }
   }
 }
 
 /** Problems go back to the model as text, so it can explain them or try again. */
-async function runTool(call: ToolCall, tools: Tool[], signal: AbortSignal): Promise<string> {
+async function runTool(call: ToolCall, tools: Tool[], signal: AbortSignal): Promise<{ text: string; notice?: string }> {
   const tool = tools.find((t) => t.name === call.function.name)
-  if (!tool) return `There is no tool called ${call.function.name}.`
+  if (!tool) return { text: `There is no tool called ${call.function.name}.` }
   try {
-    return await tool.run(JSON.parse(call.function.arguments || '{}') ?? {}, signal)
+    const result = await tool.run(JSON.parse(call.function.arguments || '{}') ?? {}, signal)
+    return typeof result === 'string' ? { text: result } : result
   } catch (err) {
     if (signal.aborted) throw err
     const reason = err instanceof Error ? err.message : String(err)
     console.warn(`${tool.name} failed: ${reason}`)
-    return `This did not work: ${reason}. Tell the person it could not be looked up right now.`
+    return { text: `This did not work: ${reason}. Fix the request and try once more, or tell the person it did not work.` }
   }
 }
 

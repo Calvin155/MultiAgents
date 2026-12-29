@@ -18,6 +18,8 @@ services:
       - ./agents:/app/agents:ro
       # Lessons are kept when the app is updated
       - lessons:/app/lessons
+      # Accounts and saved personal data
+      - data:/app/data
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     logging:
@@ -27,3 +29,4 @@ services:
 
 volumes:
   lessons:
+  data:

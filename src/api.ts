@@ -22,6 +22,24 @@ export interface Message {
   role: 'user' | 'assistant'
   content: string
   lesson?: Lesson
+  /** Things the agent saved or deleted while answering */
+  notices?: string[]
+}
+
+export interface User {
+  id: number
+  username: string
+  role: 'owner' | 'member'
+}
+
+export type Kind = 'preference' | 'meal' | 'workout'
+
+export interface SavedRecord {
+  id: number
+  kind: Kind
+  date: string
+  title: string
+  details: string
 }
 
 type StreamEvent =
@@ -29,24 +47,39 @@ type StreamEvent =
   | { type: 'text'; text: string }
   | { type: 'lesson'; lesson: Lesson }
   | { type: 'restart' }
+  | { type: 'notice'; text: string }
   | { type: 'error'; error: string }
 
-export async function fetchRoster(): Promise<Roster> {
-  const res = await fetch('/api/agents')
-  if (!res.ok) throw new Error('The server is not responding.')
+/** Sent to the window when the server says the login has ended. */
+export const LOGGED_OUT = 'logged-out'
+
+async function failure(res: Response): Promise<Error> {
+  const body = await res.json().catch(() => null)
+  if (res.status === 401 && !res.url.endsWith('/api/login')) window.dispatchEvent(new Event(LOGGED_OUT))
+  return new Error(body?.error ?? 'The server is not responding.')
+}
+
+export async function send<T>(method: 'GET' | 'POST' | 'DELETE', url: string, body?: object): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: body && { 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("Can't reach the server. Check your connection.")
+  })
+  if (!res.ok) throw await failure(res)
   return res.json()
 }
 
-export async function fetchLessons(): Promise<Lesson[]> {
-  const res = await fetch('/api/lessons')
-  return res.ok ? res.json() : []
-}
+export const fetchRoster = () => send<Roster>('GET', '/api/agents')
+
+export const fetchLessons = () => send<Lesson[]>('GET', '/api/lessons')
 
 export async function streamChat(
   agentId: string,
   messages: Message[],
   signal: AbortSignal,
-  on: { text: (text: string) => void; model: (model: string) => void; lesson: (lesson: Lesson) => void; restart: () => void },
+  on: { text: (text: string) => void; model: (model: string) => void; lesson: (lesson: Lesson) => void; restart: () => void; notice: (text: string) => void },
 ) {
   const res = await fetch(`/api/agents/${encodeURIComponent(agentId)}/chat`, {
     method: 'POST',
@@ -54,10 +87,7 @@ export async function streamChat(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })) }),
   })
-  if (!res.ok || !res.body) {
-    const body = await res.json().catch(() => null)
-    throw new Error(body?.error ?? 'The server is not responding.')
-  }
+  if (!res.ok || !res.body) throw await failure(res)
 
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
@@ -74,6 +104,7 @@ export async function streamChat(
       if (event.type === 'model') on.model(event.model)
       if (event.type === 'text') on.text(event.text)
       if (event.type === 'restart') on.restart()
+      if (event.type === 'notice') on.notice(event.text)
       if (event.type === 'lesson') on.lesson(event.lesson)
     }
   }

@@ -1,11 +1,19 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { type Agent, fetchLessons, type Lesson, type Message, streamChat } from './api.ts'
+import { type Agent, fetchLessons, type Lesson, type Message, streamChat, type User } from './api.ts'
+import { loadSettings, speak, spokenText, stopSpeaking, unlockSpeech } from './speech.ts'
 import { Sprite } from './Sprite.tsx'
+import { SpeakButton, VoiceSettings } from './Voice.tsx'
 
-function loadHistory(key: string): Message[] {
+/** Each person has their own chats. Ones from before there were logins go to the owner. */
+function loadHistory(key: string, oldKey: string | null): Message[] {
   try {
+    const old = oldKey && localStorage.getItem(oldKey)
+    if (oldKey && old && !localStorage.getItem(key)) {
+      localStorage.setItem(key, old)
+      localStorage.removeItem(oldKey)
+    }
     return JSON.parse(localStorage.getItem(key) ?? '[]')
   } catch {
     return []
@@ -15,9 +23,9 @@ function loadHistory(key: string): Message[] {
 /** Lessons arrive as raw HTML, which is only worth showing once it is a finished page. */
 const isHtml = (text: string) => /^\s*(```(html)?\s*)?</i.test(text)
 
-export function Chat({ agent }: { agent: Agent }) {
-  const storageKey = `chat:${agent.id}`
-  const [messages, setMessages] = useState<Message[]>(() => loadHistory(storageKey))
+export function Chat({ agent, user }: { agent: Agent; user: User }) {
+  const storageKey = `chat:${user.id}:${agent.id}`
+  const [messages, setMessages] = useState<Message[]>(() => loadHistory(storageKey, user.role === 'owner' ? `chat:${agent.id}` : null))
   const [draft, setDraft] = useState('')
   const [reply, setReply] = useState<string | null>(null)
   const [model, setModel] = useState('')
@@ -25,6 +33,7 @@ export function Chat({ agent }: { agent: Agent }) {
   const request = useRef<AbortController | null>(null)
   const screen = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  const readNext = useRef(false)
   const [lessons, setLessons] = useState<Lesson[]>([])
   const busy = reply !== null
   const teaches = agent.output === 'lesson'
@@ -43,6 +52,27 @@ export function Chat({ agent }: { agent: Agent }) {
   }, [storageKey, messages])
 
   useEffect(() => () => request.current?.abort(), [])
+
+  // Speech carries on after leaving the page unless it is told to stop.
+  useEffect(() => {
+    window.addEventListener('pagehide', stopSpeaking)
+    return () => {
+      window.removeEventListener('pagehide', stopSpeaking)
+      stopSpeaking()
+    }
+  }, [])
+
+  // Read a new reply once it is on the page, if that is switched on.
+  useEffect(() => {
+    if (!readNext.current) return
+    readNext.current = false
+    const last = messages.at(-1)
+    if (last?.role !== 'assistant' || !loadSettings().auto) return
+    const id = String(messages.length - 1)
+    if (last.lesson) return speak(id, `Your lesson is ready: ${last.lesson.title}`)
+    const reply = [...(screen.current?.querySelectorAll('.from-agent') ?? [])].at(-1)
+    if (reply) speak(id, spokenText(reply))
+  }, [messages])
 
   // Follow the reply, unless the reader has scrolled up.
   useEffect(() => {
@@ -71,11 +101,14 @@ export function Chat({ agent }: { agent: Agent }) {
     const abort = new AbortController()
     request.current = abort
     pinned.current = true
+    stopSpeaking()
+    unlockSpeech()
     setMessages(history)
     setError('')
     setReply('')
     let text = ''
     let lesson: Lesson | undefined
+    const notices = new Set<string>()
     try {
       await streamChat(agent.id, history, abort.signal, {
         model: setModel,
@@ -83,6 +116,7 @@ export function Chat({ agent }: { agent: Agent }) {
           text = ''
           setReply('')
         },
+        notice: (notice) => notices.add(notice),
         lesson: (saved) => {
           lesson = saved
         },
@@ -95,7 +129,8 @@ export function Chat({ agent }: { agent: Agent }) {
     } catch (err) {
       if (!abort.signal.aborted) setError(err instanceof Error ? err.message : 'Something went wrong.')
     }
-    if (text) setMessages([...history, { role: 'assistant', content: text, lesson }])
+    readNext.current = !abort.signal.aborted
+    if (text) setMessages([...history, { role: 'assistant', content: text, lesson, notices: [...notices] }])
     setReply(null)
   }
 
@@ -121,6 +156,7 @@ export function Chat({ agent }: { agent: Agent }) {
 
   function clear() {
     if (!confirm(`Clear your chat with ${agent.name}?`)) return
+    stopSpeaking()
     setMessages([])
     setError('')
   }
@@ -177,11 +213,11 @@ export function Chat({ agent }: { agent: Agent }) {
           message.role === 'user' ? (
             <p key={i} className="from-user">{message.content}</p>
           ) : message.lesson ? (
-            <LessonCard key={i} lesson={message.lesson} />
+            <LessonCard key={i} id={String(i)} lesson={message.lesson} html={message.content} />
           ) : teaches && isHtml(message.content) ? (
             <p key={i} className="from-agent">This lesson wasn't finished, so it wasn't saved.</p>
           ) : (
-            <Reply key={i} text={message.content} />
+            <SpokenReply key={i} id={String(i)} text={message.content} notices={message.notices} />
           ),
         )}
         {busy &&
@@ -213,17 +249,43 @@ export function Chat({ agent }: { agent: Agent }) {
           <button className="key key-main" type="submit" disabled={!draft.trim()}>Send</button>
         )}
       </form>
-      <p className="model">{model && `Answered by ${model}`}</p>
+      <footer className="console-foot">
+        <p className="model">{model && `Answered by ${model}`}</p>
+        <VoiceSettings />
+      </footer>
     </main>
   )
 }
 
-function LessonCard({ lesson }: { lesson: Lesson }) {
+function SpokenReply({ id, text, notices = [] }: { id: string; text: string; notices?: string[] }) {
+  const box = useRef<HTMLDivElement>(null)
+  return (
+    <div className="turn" ref={box}>
+      <Reply text={text} />
+      {notices.map((notice) => (
+        <p key={notice} className="saved">{notice}. <a href="#account">See all</a></p>
+      ))}
+      <SpeakButton
+        id={id}
+        getText={() => {
+          const reply = box.current?.querySelector('.from-agent')
+          return reply ? spokenText(reply) : ''
+        }}
+      />
+    </div>
+  )
+}
+
+/** DOMParser only reads the page, so nothing in the lesson can run here. */
+const lessonText = (html: string) => spokenText(new DOMParser().parseFromString(html, 'text/html').body)
+
+function LessonCard({ id, lesson, html }: { id: string; lesson: Lesson; html: string }) {
   return (
     <div className="lesson">
       <p>{lesson.title}</p>
       <a className="key key-main" href={lesson.url} target="_blank" rel="noreferrer">Open lesson</a>
       <a className="key" href={lesson.url} download>Download</a>
+      <SpeakButton id={id} getText={() => lessonText(html)} />
     </div>
   )
 }
