@@ -15,13 +15,13 @@ accounts.get('/me', (req, res) => void res.json({ user: currentUser(req), setup:
 
 accounts.post('/setup', async (req, res) => {
   const user = await createUser(req.body?.username, req.body?.password, 'owner')
-  startSession(res, user)
+  startSession(req, res, user)
   res.status(201).json({ user })
 })
 
 accounts.post('/login', async (req, res) => {
   const user = await logIn(req.body?.username, req.body?.password, req.ip ?? '')
-  startSession(res, user)
+  startSession(req, res, user)
   res.json({ user })
 })
 
@@ -36,7 +36,7 @@ const me = (res: { locals: Record<string, unknown> }) => res.locals.user as User
 accounts.post('/password', async (req, res) => {
   await checkOwnPassword(me(res), req.body?.current, req.ip ?? '')
   await setPassword(me(res).id, req.body?.password)
-  startSession(res, me(res))
+  startSession(req, res, me(res))
   res.json({ ok: true })
 })
 

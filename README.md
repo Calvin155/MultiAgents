@@ -96,5 +96,14 @@ It starts again by itself when the Pi restarts, unless you stopped it.
 - To back up the database, run `docker compose stop`, then `docker compose cp app:/app/data ./backup`, then `docker compose start`. Keep the copy private
 - To change the port, set `PORT` in `.env`. For another time zone, add a line like `TZ=Europe/Dublin`
 
-It uses plain `http`, so keep it on your home network and don't forward the port on your router.
+### Use it away from home, with https
+
+1. Install Tailscale on the Pi and on each phone and laptop, all signed in to the same account
+2. On the Pi, run `sudo tailscale up --hostname=pi --accept-dns=false`. Without `accept-dns=false`, the app's container may not be able to look up internet addresses
+3. In the Tailscale admin console, open DNS and choose Enable HTTPS
+4. On the Pi, run `sudo tailscale serve --bg 3001`. It prints the `https` address and keeps working after a restart
+
+Never use Tailscale Funnel or forward the port on your router: both would put the app on the public internet.
+
+Once `https` works everywhere you need it, you can add `BIND=127.0.0.1` to `.env` and run `docker compose up -d`. The plain `http` address then stops working, and every device needs Tailscale, even at home.
 Chats are saved in each browser. Lessons are saved on the server, so everyone at home can open them.

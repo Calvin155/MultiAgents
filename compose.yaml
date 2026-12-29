@@ -12,7 +12,8 @@ services:
       PORT: 3001
       TZ: ${TZ:-Europe/London}
     ports:
-      - "${PORT:-3001}:3001"
+      # BIND=127.0.0.1 in .env closes the plain http address, leaving only Tailscale's https
+      - "${BIND:-0.0.0.0}:${PORT:-3001}:3001"
     volumes:
       # Add or edit agents here without rebuilding
       - ./agents:/app/agents:ro

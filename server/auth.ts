@@ -104,7 +104,7 @@ export async function setPassword(userId: number, password: unknown) {
 /** Only a hash is stored, so a copy of the database cannot be used to log in. */
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export function startSession(res: Response, user: User) {
+export function startSession(req: Request, res: Response, user: User) {
   const token = randomBytes(32).toString('base64url')
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now())
   db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(
@@ -112,7 +112,9 @@ export function startSession(res: Response, user: User) {
     user.id,
     Date.now() + SESSION_MS,
   )
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', maxAge: SESSION_MS })
+  // Tailscale handles https and passes requests on as http, with this header to say so.
+  const secure = req.headers['x-forwarded-proto'] === 'https'
+  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure, maxAge: SESSION_MS })
 }
 
 const readToken = (req: Request) => new RegExp(`(?:^|; )${COOKIE}=([\\w-]+)`).exec(req.headers.cookie ?? '')?.[1]
