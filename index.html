@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#cbc7bb" />
+    <meta name="theme-color" content="#dcd9cf" />
     <script>
       // Use the saved theme, or this device's own setting. Runs early so the page never flashes.
       ;(() => {
@@ -13,7 +13,7 @@
           theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         }
         document.documentElement.dataset.theme = theme
-        if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#26252b'
+        if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#242429'
       })()
     </script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><path fill='%232c2b30' d='M1 0h6v8H1z'/><path fill='%23f2b632' d='M2 2h4v4H2z'/></svg>" />
