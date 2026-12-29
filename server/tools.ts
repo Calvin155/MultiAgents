@@ -1,3 +1,5 @@
+import { piTool } from './pi.ts'
+
 /** Something an agent can do besides talk. Add new ones to TOOLS and name them in agent.json. */
 export interface Tool {
   name: string
@@ -89,4 +91,4 @@ const weather: Tool = {
   },
 }
 
-export const TOOLS: Record<string, Tool> = { weather }
+export const TOOLS: Record<string, Tool> = { weather, pi: piTool }

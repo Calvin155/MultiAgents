@@ -67,6 +67,7 @@ Four optional extras in `agent.json`:
 
 - `"feeds": [{ "name": "BBC World", "url": "https://..." }]` gives the agent the latest headlines from those RSS feeds (refreshed every 10 minutes)
 - `"tools": ["weather"]` lets the agent look up live forecasts from Open-Meteo. Tools are defined in `server/tools.ts`
+- `"tools": ["pi"]` lets the agent check the health of the computer running the app. It can look but not change anything
 - `"memory": ["preference", "meal", "workout"]` lets the agent see and save those kinds of information about the person
 - `"output": "lesson"` saves its HTML replies as pages in `lessons/`. Delete a file there to remove a lesson
 

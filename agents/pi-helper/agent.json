@@ -1,6 +1,7 @@
 {
   "name": "Pi Helper",
-  "tagline": "Raspberry Pi, Linux, Docker and home network help",
+  "tagline": "Checks your Pi and helps fix it",
   "color": "#d3e04f",
-  "starters": ["Is my Pi running too hot?", "Explain an error from Docker", "How do I back up my Pi?", "Give my Pi a fixed address"]
+  "tools": ["pi"],
+  "starters": ["How is my Pi doing?", "Why did my agents stop working?", "How do I back up my Pi?", "Give my Pi a fixed address"]
 }
