@@ -2,6 +2,7 @@
   "name": "Teacher",
   "tagline": "Turns any topic into a lesson page you can keep",
   "color": "#5fd0b5",
+  "ideas": ["Make a lesson on how the stock market works", "Make a lesson on how AI agents work"],
   "starters": ["Teach me how the stock market works", "Teach me the basics of electricity", "Teach me how black holes form"],
   "output": "lesson"
 }

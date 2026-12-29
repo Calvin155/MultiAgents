@@ -1,11 +1,10 @@
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react'
-import { type Agent, type ResearchItem, type ResearchList, type ResearchReport, send } from './api.ts'
+import { type Agent, isActive, type ResearchList, type ResearchReport, send } from './api.ts'
 import { Reply } from './Chat.tsx'
 import { spokenText, stopSpeaking } from './speech.ts'
 import { SpeakButton } from './Voice.tsx'
 
 const day = (time: number) => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-const isActive = (item: ResearchItem) => item.status === 'queued' || item.status === 'running'
 
 export function Research({ agent, reportId }: { agent: Agent; reportId?: string }) {
   return (
@@ -50,7 +49,7 @@ function Topics({ agent }: { agent: Agent }) {
     <>
       <header className="shelf-top">
         <h1>{agent.name}</h1>
-        <a className="key" href="#/">Eject</a>
+        <a className="key" href="#agents">Eject</a>
       </header>
       <form className="form" onSubmit={start}>
         <label>

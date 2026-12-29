@@ -28,7 +28,7 @@ export function Account({ user, onLogout }: { user: User; onLogout: () => void }
       <header className="shelf-top">
         <h1>{user.username}</h1>
         <nav className="shelf-buttons">
-          <a className="key" href="#/">Back to agents</a>
+          <a className="key" href="#/">Back</a>
           <button className="key" type="button" onClick={() => run(async () => { await send('POST', '/api/logout', {}); onLogout() })}>
             Log out
           </button>

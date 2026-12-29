@@ -3,5 +3,6 @@
   "tagline": "Writes, explains and debugs code",
   "color": "#6cc3e0",
   "tools": ["web"],
+  "ideas": ["Write a Python script that renames photos by date", "Explain Docker volumes with a small example"],
   "starters": ["Explain async/await simply", "Write a Python script to rename photos by date", "Help me fix an error"]
 }

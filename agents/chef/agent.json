@@ -3,5 +3,6 @@
   "tagline": "Dinner from whatever is in the fridge",
   "color": "#f0785a",
   "memory": ["preference", "meal"],
+  "ideas": ["Plan five easy dinners for this week, with a shopping list", "Suggest a dinner I haven't cooked lately"],
   "starters": ["I have eggs, rice and spinach", "A 20 minute dinner for four", "What can I use instead of buttermilk?"]
 }

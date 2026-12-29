@@ -48,6 +48,20 @@ const UPGRADES = [
      created_at INTEGER NOT NULL
    );
    CREATE INDEX research_by_user ON research (user_id, created_at);`,
+  `CREATE TABLE tasks (
+     id INTEGER PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     agent_id TEXT NOT NULL,
+     prompt TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed', 'stopped')),
+     stage TEXT NOT NULL DEFAULT 'Waiting to start',
+     attempts INTEGER NOT NULL DEFAULT 0,
+     result TEXT NOT NULL DEFAULT '',
+     extras TEXT NOT NULL DEFAULT '{}',
+     research_id INTEGER REFERENCES research(id) ON DELETE SET NULL,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX tasks_by_user ON tasks (user_id, id);`,
 ]
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }

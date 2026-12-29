@@ -4,6 +4,7 @@ export interface Agent {
   tagline: string
   color: string
   starters: string[]
+  ideas: string[]
   output: 'chat' | 'lesson' | 'research'
 }
 
@@ -32,10 +33,32 @@ export interface User {
   role: 'owner' | 'member'
 }
 
+export type Status = 'queued' | 'running' | 'done' | 'failed' | 'stopped'
+
+export const isActive = ({ status }: { status: Status }) => status === 'queued' || status === 'running'
+
+export interface Task {
+  id: number
+  /** Empty while the Manager is choosing */
+  agent: string
+  prompt: string
+  status: Status
+  stage: string
+  /** The report this task started, for the Researcher */
+  research: number | null
+  created_at: number
+}
+
+export interface TaskResult extends Task {
+  result: string
+  lesson?: Lesson
+  notices?: string[]
+}
+
 export interface ResearchItem {
   id: number
   topic: string
-  status: 'queued' | 'running' | 'done' | 'failed' | 'stopped'
+  status: Status
   stage: string
   created_at: number
 }

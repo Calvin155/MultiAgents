@@ -10,6 +10,8 @@ export interface Agent {
   tagline: string
   color: string
   starters: string[]
+  /** One-off requests offered on the Manager page */
+  ideas: string[]
   /** Optional free model to try before the ones in .env */
   model?: string
   /** RSS feeds whose latest headlines are given to the agent */
@@ -47,6 +49,7 @@ async function loadAgent(id: string): Promise<Agent> {
     tagline: String(config.tagline ?? ''),
     color: /^#[0-9a-f]{6}$/i.test(config.color) ? config.color : '#d9b8f0',
     starters: Array.isArray(config.starters) ? config.starters.map(String) : [],
+    ideas: Array.isArray(config.ideas) ? config.ideas.map(String) : [],
     model: typeof config.model === 'string' ? config.model : undefined,
     feeds: Array.isArray(config.feeds) ? config.feeds : [],
     tools,

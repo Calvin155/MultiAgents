@@ -1,6 +1,6 @@
 # Multi Agents
 
-A retro web app for chatting with a shelf of AI agents, powered by free OpenRouter models.
+A retro web app with a shelf of AI agents and a Manager that hands them work, powered by free OpenRouter models.
 
 ## Run it
 
@@ -16,12 +16,23 @@ Your phone must be on the same Wi-Fi. Anyone on that network can use the app whi
 ## Accounts and saved information
 
 The first person to open the app creates the owner account, so do that as soon as it is running.
-The owner adds accounts for other people from their account page, which opens from the username on the agent shelf.
+The owner adds accounts for other people from their account page, which opens from the username at the top of the page.
 
 Preferences, meals and workouts are saved per person in a SQLite database, `data/app.db`. Agents with a `memory` setting can read and add to them.
 They are sent to the AI model when you chat with those agents.
 
 Locked out? Run `node server/reset-password.ts <username>` to get a new password. With Docker, put `docker compose exec app` in front.
+
+## The Manager
+
+The first page is the Manager. Type a request or tap a ready-made prompt, and it becomes a task.
+
+- The Manager picks the best agent. It can split a request with separate parts into up to four tasks
+- Up to three tasks run at the same time. The rest wait their turn. Set `TASKS_AT_ONCE` in `.env` to change that
+- Tasks run on the server, so you can close the app and come back for the results. After a restart, unfinished tasks start again
+- "Carry on in chat" on a finished task opens that agent's chat with the result in it
+
+Each person only sees their own tasks. The Agents page is for chatting with one agent directly.
 
 ## Research
 
@@ -32,6 +43,12 @@ With Docker, searches use SearXNG, a private search service that starts beside t
 Research topics are sent to the search sites and the AI models.
 
 Web pages can hide instructions meant to trick an AI, so agents with web access can't see saved personal information, can't reach the home network, and can only open links that came from you, a search or a news feed.
+
+## Free limits
+
+OpenRouter allows 50 free requests a day on an account that has never bought credit, shared by everyone using the app. It has raised that to 1,000 a day for accounts that have bought 10 credits.
+A chat reply uses at least 1, more if the agent uses tools. A research report uses about 7. A task uses the same as a chat reply, plus 1 if the Manager has to choose the agent. Ready-made prompts skip that.
+When the limit is reached, tasks and research wait for the reset and carry on by themselves.
 
 ## Read aloud
 
@@ -67,9 +84,13 @@ Make a folder in `agents/` with two files, then refresh the page:
   "tagline": "Dinner from whatever is in the fridge",
   "color": "#f0785a",
   "starters": ["A 20 minute dinner for four"],
+  "ideas": ["Plan five easy dinners for this week"],
   "model": "z-ai/glm-5.3:free"
 }
 ```
+
+`starters` are shown in the agent's chat. `ideas` are optional and become ready-made prompts on the Manager page, so write ones that need no follow-up question.
+The Manager chooses agents by their name and `tagline`, so make the tagline say what the agent is for.
 
 `model` is optional and is tried before the ones in `.env`. Paid models are ignored.
 

@@ -3,5 +3,6 @@
   "tagline": "Checks your Pi and helps fix it",
   "color": "#d3e04f",
   "tools": ["pi"],
+  "ideas": ["Check my Pi's health", "Write me a backup plan for my Pi"],
   "starters": ["How is my Pi doing?", "Why did my agents stop working?", "How do I back up my Pi?", "Give my Pi a fixed address"]
 }

@@ -3,15 +3,13 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { accounts } from './accounts.ts'
-import { type Agent, loadAgents } from './agents.ts'
+import { loadAgents } from './agents.ts'
 import { requireUser, type User, UserError } from './auth.ts'
-import { LESSON_HEADERS, LESSONS_DIR, listLessons, saveLesson } from './lessons.ts'
-import { newsBriefing } from './news.ts'
-import { chat, type ChatMessage, freeModels } from './openrouter.ts'
-import { memoryText, memoryTools } from './records.ts'
-import { finishedReport, research, startResearch } from './research.ts'
-import { TOOLS } from './tools.ts'
-import { webTools } from './web.ts'
+import { LESSON_HEADERS, LESSONS_DIR, listLessons } from './lessons.ts'
+import type { ChatMessage } from './openrouter.ts'
+import { research, startResearch } from './research.ts'
+import { runAgent } from './run.ts'
+import { startTasks, tasks } from './tasks.ts'
 
 const PORT = Number(process.env.PORT || 3001)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -23,13 +21,14 @@ app.use(express.json({ limit: '1mb' }))
 // Must come first: it also makes everything under /api need a login.
 app.use('/api', accounts)
 app.use('/api/research', research)
+app.use('/api/tasks', tasks)
 
 app.get('/api/agents', async (_req, res) => {
   const { agents, problems } = await loadAgents()
   res.json({
     ready: Boolean(process.env.OPENROUTER_API_KEY),
     problems,
-    agents: agents.map(({ id, name, tagline, color, starters, output }) => ({ id, name, tagline, color, starters, output })),
+    agents: agents.map(({ id, name, tagline, color, starters, ideas, output }) => ({ id, name, tagline, color, starters, ideas, output })),
   })
 })
 
@@ -37,21 +36,6 @@ app.get('/api/lessons', async (_req, res) => {
   res.json(await listLessons())
 })
 app.use('/lessons', requireUser, express.static(LESSONS_DIR, { setHeaders: (res) => res.setHeaders(new Map(Object.entries(LESSON_HEADERS))) }))
-
-async function instructions(agent: Agent, user: User, reportId: unknown): Promise<string> {
-  const parts = [agent.prompt, `The date and time now is ${new Date().toString()}.`]
-  if (agent.feeds.length > 0) parts.push(await newsBriefing(agent.feeds))
-  if (agent.tools.includes(TOOLS.weather) && process.env.HOME_TOWN) {
-    parts.push(`The household's home town is ${process.env.HOME_TOWN}.`)
-  }
-  if (agent.output === 'research') {
-    const found = finishedReport(user.id, Number(reportId))
-    if (!found) throw new UserError(404, 'That report no longer exists.')
-    parts.push(`# The report\nTopic: ${found.topic}\n\n${found.report}`)
-  }
-  if (agent.memory.length > 0) parts.push(memoryText(user.id, user.username, agent.memory))
-  return parts.join('\n\n')
-}
 
 function parseMessages(value: unknown): ChatMessage[] | null {
   if (!Array.isArray(value) || value.length === 0) return null
@@ -78,39 +62,17 @@ app.post('/api/agents/:id/chat', async (req, res) => {
   const abort = new AbortController()
   res.on('close', () => abort.abort())
 
-  const user = res.locals.user as User
-  const send = (event: object) => res.write(`${JSON.stringify(event)}\n`)
+  const send = (event: object) => {
+    if (!res.headersSent) {
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store')
+    }
+    res.write(`${JSON.stringify(event)}\n`)
+  }
 
   try {
-    const system = await instructions(agent, user, req.body?.report)
-    const tools = [...agent.tools]
-    if (agent.memory.length > 0) tools.push(...memoryTools(user.id, agent.memory))
-    if (agent.web) {
-      const said = messages.filter((m) => m.role === 'user').map((m) => m.content)
-      tools.push(...webTools([system, ...said].join('\n')))
-    }
-    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
-    res.setHeader('Cache-Control', 'no-store')
-    let reply = ''
-    let cutOff = false
-    const history: ChatMessage[] = [{ role: 'system', content: system }, ...messages]
-    for await (const event of chat(freeModels(agent.model), history, tools, abort.signal)) {
-      if (event.type === 'cutoff') {
-        cutOff = true
-        continue
-      }
-      if (event.type === 'text') reply += event.text
-      if (event.type === 'restart') {
-        reply = ''
-        cutOff = false
-      }
-      send(event)
-    }
-    if (agent.output === 'lesson') {
-      const lesson = await saveLesson(reply)
-      if (lesson) send({ type: 'lesson', lesson })
-    }
-    if (cutOff) send({ type: 'error', error: "This reply hit the model's length limit, so the end is missing." })
+    const user = res.locals.user as User
+    for await (const event of runAgent({ agent, user, messages, reportId: req.body?.report, signal: abort.signal })) send(event)
     res.end()
   } catch (err) {
     if (abort.signal.aborted) return
@@ -119,10 +81,7 @@ app.post('/api/agents/:id/chat', async (req, res) => {
     if (res.headersSent) {
       send({ type: 'error', error })
       res.end()
-    } else {
-      res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.status(502).json({ error })
-    }
+    } else res.status(err instanceof UserError ? err.status : 502).json({ error })
   }
 })
 
@@ -140,6 +99,7 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
 app.listen(PORT, HOST, (err) => {
   if (err) throw err
   startResearch()
+  startTasks()
   console.log(`Server on http://${HOST}:${PORT}`)
   if (!process.env.OPENROUTER_API_KEY) console.warn('OPENROUTER_API_KEY is empty: agents will load but cannot reply.')
 })

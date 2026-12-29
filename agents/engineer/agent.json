@@ -3,5 +3,6 @@
   "tagline": "Senior developer: secure apps, databases and DevOps",
   "color": "#b9a2f2",
   "tools": ["web"],
+  "ideas": ["Compare Postgres, InfluxDB and Cassandra for sensor data", "Write a security checklist for a home web app"],
   "starters": ["Design a React and Go app with Postgres", "Review my code for security holes", "Which database fits sensor data?"]
 }

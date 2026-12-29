@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { type User, UserError } from './auth.ts'
 import { db } from './db.ts'
-import { chat, freeModels } from './openrouter.ts'
+import { DailyLimit } from './openrouter.ts'
+import { ask, askJson } from './patience.ts'
 import { readPage, searchWeb } from './web.ts'
 
 /** Background research: one job at a time, which carries on when the browser is closed. */
@@ -23,55 +24,6 @@ const JOB_LIMIT_MS = 45 * 60_000
 const MAX_WAITING = 5
 const MAX_FOLLOWS = 10
 const PAGES_PER_QUESTION = 3
-/** Waits between tries when every free model is busy. */
-const BUSY_WAITS_MS = (process.env.BUSY_WAITS_SECONDS || '60,180,420').split(',').map((s) => Number(s) * 1000)
-
-// ---------- Talking to the model ----------
-
-function sleep(ms: number, signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    if (signal.aborted) return reject(signal.reason)
-    const stop = () => {
-      clearTimeout(timer)
-      reject(signal.reason)
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', stop)
-      resolve()
-    }, ms)
-    signal.addEventListener('abort', stop, { once: true })
-  })
-}
-
-async function ask(system: string, prompt: string, signal: AbortSignal, onWait: (minutes: number) => void): Promise<string> {
-  for (let tries = 0; ; tries++) {
-    try {
-      let text = ''
-      const messages = [{ role: 'system' as const, content: system }, { role: 'user' as const, content: prompt }]
-      for await (const event of chat(freeModels(), messages, [], signal)) {
-        if (event.type === 'text') text += event.text
-        if (event.type === 'restart') text = ''
-      }
-      return text
-    } catch (err) {
-      if (signal.aborted || tries >= BUSY_WAITS_MS.length) throw err
-      onWait(Math.max(1, Math.round(BUSY_WAITS_MS[tries] / 60_000)))
-      await sleep(BUSY_WAITS_MS[tries], signal)
-    }
-  }
-}
-
-/** Small models often wrap JSON in chatter, so take the outermost object and allow a second go. */
-async function askJson(...args: Parameters<typeof ask>): Promise<Record<string, unknown>> {
-  for (let attempt = 1; ; attempt++) {
-    const text = await ask(...args)
-    try {
-      return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
-    } catch {
-      if (attempt === 2) return {}
-    }
-  }
-}
 
 // ---------- The steps ----------
 
@@ -132,7 +84,7 @@ async function investigate(job: Job, signal: AbortSignal, stage: (text: string) 
   const today = new Date().toDateString()
   let current = ''
   const step = (text: string) => stage((current = text))
-  const onWait = (minutes: number) => stage(`${current}. The free models are busy, trying again in ${minutes} min`)
+  const onWait = (minutes: number) => stage(`${current} (free models are busy, trying again in ${minutes} min)`)
   const previous = job.follow_id
     ? (db
         .prepare("SELECT report FROM research WHERE follow_id = ? AND id < ? AND status = 'done' ORDER BY id DESC LIMIT 1")
@@ -242,12 +194,14 @@ Reply as {"unsupported": ["..."]}`,
 
 // ---------- The queue ----------
 
+/** Set when the daily limit is reached, so waiting jobs do not keep failing. */
+let pausedUntil = 0
 let running: { id: number; abort: AbortController } | null = null
 
 const STOPPED = Symbol('stopped')
 
 async function runNext(): Promise<void> {
-  if (running || !process.env.OPENROUTER_API_KEY) return
+  if (running || Date.now() < pausedUntil || !process.env.OPENROUTER_API_KEY) return
   const job = db.prepare("SELECT * FROM research WHERE status = 'queued' ORDER BY id LIMIT 1").get() as Job | undefined
   if (!job) return
   const abort = new AbortController()
@@ -261,6 +215,10 @@ async function runNext(): Promise<void> {
     finish.run('done', '', report, job.id)
   } catch (err) {
     if (abort.signal.reason === STOPPED) finish.run('stopped', 'Stopped', '', job.id)
+    else if (err instanceof DailyLimit) {
+      pausedUntil = err.resetAt + 60_000
+      finish.run('queued', `${err.message} This will start by itself after that.`, '', job.id)
+    }
     else {
       const reason = abort.signal.aborted ? abort.signal.reason : err
       console.warn(`Research ${job.id} failed: ${reason instanceof Error ? reason.message : reason}`)
@@ -273,10 +231,12 @@ async function runNext(): Promise<void> {
   void runNext()
 }
 
-function enqueue(userId: number, topic: string, followId: number | null) {
+export function enqueue(userId: number, topic: string, followId: number | null) {
   const { lastInsertRowid } = db
     .prepare('INSERT INTO research (user_id, follow_id, topic, created_at) VALUES (?, ?, ?, ?)')
     .run(userId, followId, topic, Date.now())
+  // Worth one try even when paused, in case credit has been added.
+  pausedUntil = 0
   void runNext()
   return Number(lastInsertRowid)
 }
@@ -299,7 +259,16 @@ export function startResearch() {
            UPDATE research SET status = 'queued', stage = 'Waiting to start again after a restart' WHERE status = 'running';`)
   checkFollows()
   void runNext()
-  setInterval(checkFollows, 60_000).unref()
+  setInterval(() => {
+    checkFollows()
+    void runNext()
+  }, 60_000).unref()
+}
+
+/** The caller must have checked that it belongs to the person asking. */
+export function stopResearch(id: number) {
+  if (running?.id === id) running.abort.abort(STOPPED)
+  else db.prepare("UPDATE research SET status = 'stopped', stage = 'Stopped' WHERE id = ? AND status = 'queued'").run(id)
 }
 
 /** A finished report, for asking questions about it. */
@@ -355,8 +324,7 @@ research.post('/:id/stop', (req, res) => {
   const id = Number(req.params.id)
   const mine = db.prepare('SELECT 1 FROM research WHERE id = ? AND user_id = ?').get(id, me(res))
   if (!mine) throw new UserError(404, 'That was already deleted.')
-  if (running?.id === id) running.abort.abort(STOPPED)
-  else db.prepare("UPDATE research SET status = 'stopped', stage = 'Stopped' WHERE id = ? AND status = 'queued'").run(id)
+  stopResearch(id)
   res.json({ ok: true })
 })
 

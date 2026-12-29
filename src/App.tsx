@@ -3,6 +3,7 @@ import { Account } from './Account.tsx'
 import { fetchRoster, LOGGED_OUT, type Roster, send, type User } from './api.ts'
 import { Chat } from './Chat.tsx'
 import { Login } from './Login.tsx'
+import { Manager, TaskPage } from './Manager.tsx'
 import { Research } from './Research.tsx'
 import { Shelf } from './Shelf.tsx'
 
@@ -66,10 +67,12 @@ export function App() {
       />
     )
   }
+  if (hash === '#agents') return <Shelf roster={roster} user={user} />
+  if (hash.startsWith('#task/')) return <TaskPage key={hash} id={hash.slice(6)} roster={roster} user={user} />
   // #/agent, or for research #/agent/report and #/agent/report/ask
   const [, agentId, reportId, action] = hash.split('/')
   const agent = roster.agents.find((a) => encodeURIComponent(a.id) === agentId)
-  if (!agent) return <Shelf roster={roster} user={user} />
+  if (!agent) return <Manager roster={roster} user={user} />
   if (agent.output !== 'research') return <Chat key={agent.id} agent={agent} user={user} />
   if (reportId && action === 'ask') return <Chat key={hash} agent={agent} user={user} reportId={reportId} />
   return <Research agent={agent} reportId={reportId} />

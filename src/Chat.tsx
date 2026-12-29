@@ -20,13 +20,28 @@ function loadHistory(key: string, oldKey: string | null): Message[] {
   }
 }
 
+const chatKey = (user: User, agent: Agent) => `chat:${user.id}:${agent.id}`
+const oldChatKey = (user: User, agent: Agent) => (user.role === 'owner' ? `chat:${agent.id}` : null)
+
+/** Adds a finished task to the end of a chat, once. Returns false if the browser cannot store it. */
+export function appendToChat(user: User, agent: Agent, added: Message[]) {
+  const history = loadHistory(chatKey(user, agent), oldChatKey(user, agent))
+  if (history.at(-1)?.content === added.at(-1)?.content) return true
+  try {
+    localStorage.setItem(chatKey(user, agent), JSON.stringify([...history, ...added]))
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Lessons arrive as raw HTML, which is only worth showing once it is a finished page. */
 const isHtml = (text: string) => /^\s*(```(html)?\s*)?</i.test(text)
 
 /** With a reportId, the chat is about that one research report. */
 export function Chat({ agent, user, reportId }: { agent: Agent; user: User; reportId?: string }) {
-  const storageKey = `chat:${user.id}:${agent.id}${reportId ? `:${reportId}` : ''}`
-  const [messages, setMessages] = useState<Message[]>(() => loadHistory(storageKey, user.role === 'owner' && !reportId ? `chat:${agent.id}` : null))
+  const storageKey = chatKey(user, agent) + (reportId ? `:${reportId}` : '')
+  const [messages, setMessages] = useState<Message[]>(() => loadHistory(storageKey, reportId ? null : oldChatKey(user, agent)))
   const [draft, setDraft] = useState('')
   const [reply, setReply] = useState<string | null>(null)
   const [model, setModel] = useState('')
@@ -167,7 +182,7 @@ export function Chat({ agent, user, reportId }: { agent: Agent; user: User; repo
   return (
     <main className="console" style={{ '--agent': agent.color } as CSSProperties}>
       <header className="console-top">
-        <a className="key" href={reportId ? `#/${agent.id}/${reportId}` : '#/'}>{reportId ? 'Report' : 'Eject'}</a>
+        <a className="key" href={reportId ? `#/${agent.id}/${reportId}` : '#agents'}>{reportId ? 'Report' : 'Eject'}</a>
         <h1>{agent.name}</h1>
         <button className="key" type="button" onClick={clear} disabled={busy || messages.length === 0}>
           Clear
@@ -258,7 +273,7 @@ export function Chat({ agent, user, reportId }: { agent: Agent; user: User; repo
   )
 }
 
-function SpokenReply({ id, text, notices = [] }: { id: string; text: string; notices?: string[] }) {
+export function SpokenReply({ id, text, notices = [] }: { id: string; text: string; notices?: string[] }) {
   const box = useRef<HTMLDivElement>(null)
   return (
     <div className="turn" ref={box}>
@@ -280,7 +295,7 @@ function SpokenReply({ id, text, notices = [] }: { id: string; text: string; not
 /** DOMParser only reads the page, so nothing in the lesson can run here. */
 const lessonText = (html: string) => spokenText(new DOMParser().parseFromString(html, 'text/html').body)
 
-function LessonCard({ id, lesson, html }: { id: string; lesson: Lesson; html: string }) {
+export function LessonCard({ id, lesson, html }: { id: string; lesson: Lesson; html: string }) {
   return (
     <div className="lesson">
       <p>{lesson.title}</p>

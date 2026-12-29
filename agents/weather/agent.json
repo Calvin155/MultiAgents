@@ -2,6 +2,7 @@
   "name": "Weather",
   "tagline": "Live forecasts, and whether you need a coat",
   "color": "#8fa8ff",
+  "ideas": ["Pick the best day this week for a long walk", "Tell me what to wear this week"],
   "starters": ["Do I need a coat today?", "What's the weather this week?", "Which day is best for a walk?"],
   "tools": ["weather"]
 }

@@ -3,6 +3,7 @@
   "tagline": "World news, conflicts, AI, money and the economy",
   "color": "#f29bb8",
   "tools": ["web"],
+  "ideas": ["Brief me on today's top stories", "What's new in AI agents this week?"],
   "starters": ["What are today's top stories?", "What's new in AI agents?", "How is the economy doing?", "Update me on current conflicts"],
   "feeds": [
     { "name": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml" },

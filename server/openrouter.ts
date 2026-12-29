@@ -46,8 +46,36 @@ export type ChatEvent =
 
 /** The model turned the request down, so asking it again right away is pointless. */
 class Refused extends Error {}
+/** Worth a second go, because openrouter/free picks a different model each time. */
+class EmptyReply extends Error {}
+/** The account's free requests for today are gone, so no free model will work until the reset. */
+export class DailyLimit extends Error {
+  resetAt: number
+  constructor(resetAt: number) {
+    const time = new Date(resetAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    super(`Today's free AI requests are used up. They reset at ${time}.`)
+    this.resetAt = resetAt
+  }
+}
+
+/** Refused requests can count towards the daily limit, so leave a busy model alone for a while. */
+const BUSY_MS = 10 * 60_000
+const busyUntil = new Map<string, number>()
+
+function availableModels(models: string[]): string[] {
+  const free = models.filter((model) => (busyUntil.get(model) ?? 0) < Date.now())
+  return free.length > 0 ? free : models
+}
+
+function readDailyLimit(body: string): DailyLimit | null {
+  if (!body.includes('free-models-per-day')) return null
+  const reset = Number(/"X-RateLimit-Reset"\s*:\s*"?(\d{13})/i.exec(body)?.[1])
+  // Without a time from OpenRouter, assume midnight UTC.
+  return new DailyLimit(reset > Date.now() ? reset : new Date().setUTCHours(24, 0, 0, 0))
+}
+
 /** The API key is wrong, so no model will work. */
-class BadKey extends Error {}
+export class BadKey extends Error {}
 
 /** Streams an answer, starting again if a model refuses, stalls or drops the connection. */
 export async function* chat(
@@ -58,7 +86,7 @@ export async function* chat(
 ): AsyncGenerator<ChatEvent> {
   let failure: unknown = new Error('No free models are configured. Check MODELS in .env.')
   let partial = false
-  for (const model of models) {
+  for (const model of availableModels(models)) {
     for (let attempt = 1; attempt <= TRIES_PER_MODEL; attempt++) {
       if (partial) yield { type: 'restart' }
       partial = false
@@ -69,16 +97,16 @@ export async function* chat(
           yield event
         }
         if (partial) return
-        throw new Refused('The model sent back an empty reply.')
+        throw new EmptyReply('The model sent back an empty reply. Try again.')
       } catch (err) {
-        if (signal.aborted || err instanceof BadKey) throw err
+        if (signal.aborted || err instanceof BadKey || err instanceof DailyLimit) throw err
         console.warn(`${model}, attempt ${attempt}: ${err instanceof Error ? err.message : err}`)
         failure = err
         if (err instanceof Refused) break
       }
     }
   }
-  if (failure instanceof Refused) throw failure
+  if (failure instanceof Refused || failure instanceof EmptyReply) throw failure
   throw new Error('The connection to the free models keeps dropping. Try again in a little while.', { cause: failure })
 }
 
@@ -163,7 +191,14 @@ async function* streamOnce(
       }),
     })
     if (!res.ok || !res.body) {
-      console.warn(`${model} returned ${res.status}: ${(await res.text()).slice(0, 300)}`)
+      const body = await res.text()
+      console.warn(`${model} returned ${res.status}: ${body.slice(0, 300)}`)
+      if (res.status === 429) {
+        const limit = readDailyLimit(body)
+        if (limit) throw limit
+        // openrouter/free is many models, so one of them being busy says little about the next try.
+        if (model !== 'openrouter/free') busyUntil.set(model, Date.now() + BUSY_MS)
+      }
       if (res.status === 401) throw new BadKey('OpenRouter rejected the API key. Check OPENROUTER_API_KEY in .env.')
       throw new Refused(
         res.status === 429

@@ -4,5 +4,6 @@
   "color": "#ffb3a0",
   "output": "research",
   "tools": ["web"],
+  "ideas": ["Research how people use AI agents at home", "Research whether a heat pump suits an older house"],
   "starters": ["Sum this up in five points", "What is the weakest evidence here?", "What should I look into next?"]
 }

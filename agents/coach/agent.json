@@ -3,5 +3,6 @@
   "tagline": "Workouts that fit your goals, time and equipment",
   "color": "#c5d3dd",
   "memory": ["preference", "workout"],
+  "ideas": ["Plan my workouts for this week", "Sum up how my training is going"],
   "starters": ["Plan my workouts for this week", "A 20 minute workout with no equipment", "Log today's workout", "How am I getting on?"]
 }
