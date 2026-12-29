@@ -1,0 +1,8 @@
+# Secrets and settings: never upload these
+.env
+.env.*
+
+node_modules
+dist
+lessons
+*.tgz

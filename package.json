@@ -1,0 +1,38 @@
+{
+  "name": "multi-agents",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,web \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:phone": "concurrently -k -n server,web \"npm:dev:server\" \"npm:dev:web -- --host\"",
+    "dev:server": "node --watch --env-file-if-exists=.env server/index.ts",
+    "dev:web": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "start": "node --env-file-if-exists=.env server/index.ts"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "fast-xml-parser": "^5.12.2"
+  },
+  "devDependencies": {
+    "@fontsource/press-start-2p": "^6.0.0",
+    "@fontsource/vt323": "^6.0.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

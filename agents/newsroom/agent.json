@@ -1,0 +1,18 @@
+{
+  "name": "Newsroom",
+  "tagline": "World news, conflicts, AI, money and the economy",
+  "color": "#f29bb8",
+  "starters": ["What are today's top stories?", "What's new in AI?", "How is the economy doing?", "Update me on current conflicts"],
+  "feeds": [
+    { "name": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { "name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml" },
+    { "name": "NPR World", "url": "https://feeds.npr.org/1004/rss.xml" },
+    { "name": "France 24", "url": "https://www.france24.com/en/rss" },
+    { "name": "BBC Business", "url": "https://feeds.bbci.co.uk/news/business/rss.xml" },
+    { "name": "DW Business", "url": "https://rss.dw.com/xml/rss-en-bus" },
+    { "name": "CNBC Economy", "url": "https://www.cnbc.com/id/20910258/device/rss/rss.html" },
+    { "name": "CNBC Personal Finance", "url": "https://www.cnbc.com/id/21324812/device/rss/rss.html" },
+    { "name": "TechCrunch AI", "url": "https://techcrunch.com/category/artificial-intelligence/feed/" },
+    { "name": "BBC Technology", "url": "https://feeds.bbci.co.uk/news/technology/rss.xml" }
+  ]
+}

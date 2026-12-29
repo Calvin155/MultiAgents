@@ -1,0 +1,6 @@
+# Never copy the API key or this computer's files into the image
+.env*
+.git
+node_modules
+dist
+lessons

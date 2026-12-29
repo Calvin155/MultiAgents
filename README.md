@@ -1,0 +1,80 @@
+# Multi Agents
+
+A retro web app for chatting with a shelf of AI agents, powered by free OpenRouter models.
+
+## Run it
+
+Needs Node 22.18 or newer.
+
+1. `npm install`
+2. Create a `.env` file (see Settings below)
+3. `npm run dev`, then open http://localhost:5173
+
+To try it on your phone, run `npm run dev:phone` instead and open the `Network` address it prints.
+Your phone must be on the same Wi-Fi. Anyone on that network can use the app while it runs.
+
+## Settings
+
+Create a file called `.env` in the project folder. It holds your API key, so it is never uploaded to GitHub.
+
+```
+OPENROUTER_API_KEY=paste-your-key-here
+MODELS=particle-ai/particle-1:free,prime-intellect/intellect-4:free,z-ai/glm-5.3:free,google/gemma-4-31b-it:free,openrouter/free
+PORT=3001
+HOST=127.0.0.1
+```
+
+- Get a key from https://openrouter.ai/keys
+- `MODELS` are tried in order. Only `openrouter/free` and names ending in `:free` are accepted
+- `HOST=127.0.0.1` means this computer only. Docker ignores it and opens the app to your home network
+
+## Add an agent
+
+Make a folder in `agents/` with two files, then refresh the page:
+
+- `prompt.md`: the agent's instructions
+- `agent.json`: how it appears
+
+```json
+{
+  "name": "Chef",
+  "tagline": "Dinner from whatever is in the fridge",
+  "color": "#f0785a",
+  "starters": ["A 20 minute dinner for four"],
+  "model": "z-ai/glm-5.3:free"
+}
+```
+
+`model` is optional and is tried before the ones in `.env`. Paid models are ignored.
+
+Two optional extras in `agent.json`:
+
+- `"feeds": [{ "name": "BBC World", "url": "https://..." }]` gives the agent the latest headlines from those RSS feeds (refreshed every 10 minutes)
+- `"output": "lesson"` saves its HTML replies as pages in `lessons/`. Delete a file there to remove a lesson
+
+## Run it on the Raspberry Pi with Docker
+
+Needs the 64-bit Raspberry Pi OS and Docker with the Compose plugin.
+
+1. Clone this repository on the Pi and go into its folder
+2. Create `.env` there with `nano .env` (see Settings above)
+3. In the project folder, run `docker compose up -d --build`
+4. Open `http://<pi-address>:3001` from any device at home. `hostname -I` on the Pi shows its address
+
+It starts again by itself when the Pi restarts, unless you stopped it.
+
+| To do this | Run |
+| --- | --- |
+| Update to the latest version | `git pull && docker compose up -d --build` |
+| Apply a change to `.env` | `docker compose up -d` |
+| Read the logs | `docker compose logs -f` |
+| Stop it | `docker compose down` |
+| Copy lessons out | `docker compose cp app:/app/lessons ./lessons-copy` |
+| Delete a lesson | `docker compose exec app rm lessons/<file>.html` |
+
+- New or edited agents in `agents/` only need a page refresh
+- `docker compose down -v` also deletes every saved lesson
+- To change the port, set `PORT` in `.env`. For another time zone, add a line like `TZ=Europe/Dublin`
+
+There is no login, so keep it on your home network and don't forward the port on your router.
+Chats are saved in each browser. Lessons are saved on the server, so everyone at home can open them.

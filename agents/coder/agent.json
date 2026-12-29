@@ -1,0 +1,6 @@
+{
+  "name": "Coder",
+  "tagline": "Writes, explains and debugs code",
+  "color": "#6cc3e0",
+  "starters": ["Explain async/await simply", "Write a Python script to rename photos by date", "Help me fix an error"]
+}

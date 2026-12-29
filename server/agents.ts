@@ -1,0 +1,57 @@
+import { readdir, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import type { Feed } from './news.ts'
+
+export interface Agent {
+  id: string
+  name: string
+  tagline: string
+  color: string
+  starters: string[]
+  /** Optional free model to try before the ones in .env */
+  model?: string
+  /** RSS feeds whose latest headlines are given to the agent */
+  feeds: Feed[]
+  /** "lesson" saves HTML replies as pages in the lessons folder */
+  output: 'chat' | 'lesson'
+  prompt: string
+}
+
+const AGENTS_DIR = path.join(import.meta.dirname, '..', 'agents')
+
+async function loadAgent(id: string): Promise<Agent> {
+  const dir = path.join(AGENTS_DIR, id)
+  const config = JSON.parse(await readFile(path.join(dir, 'agent.json'), 'utf8'))
+  const prompt = (await readFile(path.join(dir, 'prompt.md'), 'utf8')).trim()
+  if (!prompt) throw new Error('prompt.md is empty')
+  return {
+    id,
+    name: String(config.name ?? id),
+    tagline: String(config.tagline ?? ''),
+    color: /^#[0-9a-f]{6}$/i.test(config.color) ? config.color : '#d9b8f0',
+    starters: Array.isArray(config.starters) ? config.starters.map(String) : [],
+    model: typeof config.model === 'string' ? config.model : undefined,
+    feeds: Array.isArray(config.feeds) ? config.feeds : [],
+    output: config.output === 'lesson' ? 'lesson' : 'chat',
+    prompt,
+  }
+}
+
+/** Read from disk every time, so a new agent folder shows up on page refresh. */
+export async function loadAgents() {
+  const agents: Agent[] = []
+  const problems: string[] = []
+  const entries = await readdir(AGENTS_DIR, { withFileTypes: true })
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    try {
+      agents.push(await loadAgent(entry.name))
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err)
+      console.warn(`Skipped agents/${entry.name}: ${reason}`)
+      problems.push(entry.name)
+    }
+  }
+  agents.sort((a, b) => a.name.localeCompare(b.name))
+  return { agents, problems }
+}

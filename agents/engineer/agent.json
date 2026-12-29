@@ -1,0 +1,6 @@
+{
+  "name": "Engineer",
+  "tagline": "Senior developer: secure apps, databases and DevOps",
+  "color": "#b9a2f2",
+  "starters": ["Design a React and Go app with Postgres", "Review my code for security holes", "Which database fits sensor data?"]
+}

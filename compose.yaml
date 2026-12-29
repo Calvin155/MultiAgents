@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    image: multi-agents
+    container_name: multi-agents
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      # These replace HOST and PORT from .env, which are for running without Docker
+      HOST: 0.0.0.0
+      PORT: 3001
+      TZ: ${TZ:-Europe/London}
+    ports:
+      - "${PORT:-3001}:3001"
+    volumes:
+      # Add or edit agents here without rebuilding
+      - ./agents:/app/agents:ro
+      # Lessons are kept when the app is updated
+      - lessons:/app/lessons
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
+
+volumes:
+  lessons:
