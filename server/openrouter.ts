@@ -1,7 +1,20 @@
+import type { Tool } from './tools.ts'
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
   content: string
 }
+
+interface ToolCall {
+  id: string
+  type: 'function'
+  function: { name: string; arguments: string }
+}
+
+type ModelMessage =
+  | ChatMessage
+  | { role: 'assistant'; content: string; tool_calls: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string }
 
 const BASE_URL = process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1'
 
@@ -35,7 +48,12 @@ class Refused extends Error {}
 class BadKey extends Error {}
 
 /** Streams an answer, starting again if a model refuses, stalls or drops the connection. */
-export async function* chat(models: string[], messages: ChatMessage[], signal: AbortSignal): AsyncGenerator<ChatEvent> {
+export async function* chat(
+  models: string[],
+  messages: ChatMessage[],
+  tools: Tool[],
+  signal: AbortSignal,
+): AsyncGenerator<ChatEvent> {
   let failure: unknown = new Error('No free models are configured. Check MODELS in .env.')
   let partial = false
   for (const model of models) {
@@ -43,8 +61,9 @@ export async function* chat(models: string[], messages: ChatMessage[], signal: A
       if (partial) yield { type: 'restart' }
       partial = false
       try {
-        for await (const event of streamOnce(model, messages, signal)) {
+        for await (const event of answer(model, messages, tools, signal)) {
           if (event.type === 'text') partial = true
+          if (event.type === 'restart') partial = false
           yield event
         }
         if (partial) return
@@ -61,7 +80,58 @@ export async function* chat(models: string[], messages: ChatMessage[], signal: A
   throw new Error('The connection to the free models keeps dropping. Try again in a little while.', { cause: failure })
 }
 
-async function* streamOnce(model: string, messages: ChatMessage[], signal: AbortSignal): AsyncGenerator<ChatEvent> {
+/** How many times an agent may use its tools before it has to answer. */
+const TOOL_ROUNDS = 3
+
+/** One full answer from one model, running any tools it asks for along the way. */
+async function* answer(
+  model: string,
+  messages: ChatMessage[],
+  tools: Tool[],
+  signal: AbortSignal,
+): AsyncGenerator<ChatEvent> {
+  const history: ModelMessage[] = [...messages]
+  for (let round = 0; ; round++) {
+    const calls: ToolCall[] = []
+    let text = ''
+    for await (const event of streamOnce(model, history, tools, round < TOOL_ROUNDS, signal)) {
+      if (event.type === 'tools') calls.push(...event.calls)
+      else {
+        if (event.type === 'text') text += event.text
+        yield event
+      }
+    }
+    if (calls.length === 0 || round >= TOOL_ROUNDS) return
+    // Drop any "let me check" chatter, so only the real answer is left.
+    if (text) yield { type: 'restart' }
+    history.push({ role: 'assistant', content: text, tool_calls: calls })
+    const results = await Promise.all(calls.map((call) => runTool(call, tools, signal)))
+    calls.forEach((call, i) => history.push({ role: 'tool', tool_call_id: call.id, content: results[i] }))
+  }
+}
+
+/** Problems go back to the model as text, so it can explain them or try again. */
+async function runTool(call: ToolCall, tools: Tool[], signal: AbortSignal): Promise<string> {
+  const tool = tools.find((t) => t.name === call.function.name)
+  if (!tool) return `There is no tool called ${call.function.name}.`
+  try {
+    return await tool.run(JSON.parse(call.function.arguments || '{}') ?? {}, signal)
+  } catch (err) {
+    if (signal.aborted) throw err
+    const reason = err instanceof Error ? err.message : String(err)
+    console.warn(`${tool.name} failed: ${reason}`)
+    return `This did not work: ${reason}. Tell the person it could not be looked up right now.`
+  }
+}
+
+/** One request to one model. */
+async function* streamOnce(
+  model: string,
+  messages: ModelMessage[],
+  tools: Tool[],
+  allowTools: boolean,
+  signal: AbortSignal,
+): AsyncGenerator<ChatEvent | { type: 'tools'; calls: ToolCall[] }> {
   const stall = new AbortController()
   const giveUp = () => stall.abort(new Refused(`The model went quiet for ${STALL_MS / 1000} seconds.`))
   let timer = setTimeout(giveUp, STALL_MS)
@@ -73,7 +143,18 @@ async function* streamOnce(model: string, messages: ChatMessage[], signal: Abort
         Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model, messages, stream: true }),
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: true,
+        ...(tools.length > 0 && {
+          tools: tools.map(({ name, description, parameters }) => ({
+            type: 'function',
+            function: { name, description, parameters },
+          })),
+          tool_choice: allowTools ? 'auto' : 'none',
+        }),
+      }),
     })
     if (!res.ok || !res.body) {
       console.warn(`${model} returned ${res.status}: ${(await res.text()).slice(0, 300)}`)
@@ -89,14 +170,18 @@ async function* streamOnce(model: string, messages: ChatMessage[], signal: Abort
     let buffer = ''
     let answeredBy = ''
     let finished = false
-    for await (const bytes of res.body) {
+    const calls: ToolCall[] = []
+    read: for await (const bytes of res.body) {
       buffer += decoder.decode(bytes, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
       for (const line of lines) {
         if (!line.startsWith('data:')) continue
         const data = line.slice(5).trim()
-        if (data === '[DONE]') return
+        if (data === '[DONE]') {
+          finished = true
+          break read
+        }
         // Only real data counts as progress, not OpenRouter's keep-alive comments.
         clearTimeout(timer)
         timer = setTimeout(giveUp, STALL_MS)
@@ -109,11 +194,19 @@ async function* streamOnce(model: string, messages: ChatMessage[], signal: Abort
         }
         const choice = chunk.choices?.[0]
         if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content }
+        // Tool requests arrive in pieces, matched up by index.
+        for (const part of choice?.delta?.tool_calls ?? []) {
+          const call = (calls[part.index ?? 0] ??= { id: '', type: 'function', function: { name: '', arguments: '' } })
+          call.id ||= part.id ?? ''
+          call.function.name ||= part.function?.name ?? ''
+          call.function.arguments += part.function?.arguments ?? ''
+        }
         if (choice?.finish_reason === 'length') yield { type: 'cutoff' }
         if (choice?.finish_reason) finished = true
       }
     }
     if (!finished) throw new Error('The connection closed before the answer was finished.')
+    if (calls.length > 0) yield { type: 'tools', calls: calls.filter(Boolean) }
   } finally {
     clearTimeout(timer)
   }

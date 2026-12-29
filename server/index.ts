@@ -5,6 +5,7 @@ import { type Agent, loadAgents } from './agents.ts'
 import { LESSON_HEADERS, LESSONS_DIR, listLessons, saveLesson } from './lessons.ts'
 import { newsBriefing } from './news.ts'
 import { chat, type ChatMessage, freeModels } from './openrouter.ts'
+import { TOOLS } from './tools.ts'
 
 const PORT = Number(process.env.PORT || 3001)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -31,6 +32,9 @@ app.use('/lessons', express.static(LESSONS_DIR, { setHeaders: (res) => res.setHe
 async function instructions(agent: Agent): Promise<string> {
   const parts = [agent.prompt, `The date and time now is ${new Date().toString()}.`]
   if (agent.feeds.length > 0) parts.push(await newsBriefing(agent.feeds))
+  if (agent.tools.includes(TOOLS.weather) && process.env.HOME_TOWN) {
+    parts.push(`The household's home town is ${process.env.HOME_TOWN}.`)
+  }
   return parts.join('\n\n')
 }
 
@@ -68,7 +72,7 @@ app.post('/api/agents/:id/chat', async (req, res) => {
     let reply = ''
     let cutOff = false
     const history: ChatMessage[] = [{ role: 'system', content: system }, ...messages]
-    for await (const event of chat(freeModels(agent.model), history, abort.signal)) {
+    for await (const event of chat(freeModels(agent.model), history, agent.tools, abort.signal)) {
       if (event.type === 'cutoff') {
         cutOff = true
         continue

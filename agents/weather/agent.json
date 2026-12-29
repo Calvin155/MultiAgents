@@ -1,0 +1,7 @@
+{
+  "name": "Weather",
+  "tagline": "Live forecasts, and whether you need a coat",
+  "color": "#8fa8ff",
+  "starters": ["Do I need a coat today?", "What's the weather this week?", "Which day is best for a walk?"],
+  "tools": ["weather"]
+}

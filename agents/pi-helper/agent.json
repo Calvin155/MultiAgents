@@ -1,0 +1,6 @@
+{
+  "name": "Pi Helper",
+  "tagline": "Raspberry Pi, Linux, Docker and home network help",
+  "color": "#d3e04f",
+  "starters": ["Is my Pi running too hot?", "Explain an error from Docker", "How do I back up my Pi?", "Give my Pi a fixed address"]
+}

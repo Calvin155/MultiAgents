@@ -1,0 +1,6 @@
+{
+  "name": "Interviewer",
+  "tagline": "Mock developer interviews with honest feedback",
+  "color": "#efe0b5",
+  "starters": ["Interview me for a React developer job", "Backend interview: Python and Go", "Give me a system design interview", "Practise behavioural questions"]
+}

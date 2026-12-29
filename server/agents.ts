@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Feed } from './news.ts'
+import { type Tool, TOOLS } from './tools.ts'
 
 export interface Agent {
   id: string
@@ -12,6 +13,8 @@ export interface Agent {
   model?: string
   /** RSS feeds whose latest headlines are given to the agent */
   feeds: Feed[]
+  /** Things the agent can do, by their name in tools.ts */
+  tools: Tool[]
   /** "lesson" saves HTML replies as pages in the lessons folder */
   output: 'chat' | 'lesson'
   prompt: string
@@ -24,6 +27,10 @@ async function loadAgent(id: string): Promise<Agent> {
   const config = JSON.parse(await readFile(path.join(dir, 'agent.json'), 'utf8'))
   const prompt = (await readFile(path.join(dir, 'prompt.md'), 'utf8')).trim()
   if (!prompt) throw new Error('prompt.md is empty')
+  const tools = (Array.isArray(config.tools) ? config.tools : []).map((name: string) => {
+    if (!Object.hasOwn(TOOLS, name)) throw new Error(`there is no tool called "${name}"`)
+    return TOOLS[name]
+  })
   return {
     id,
     name: String(config.name ?? id),
@@ -32,6 +39,7 @@ async function loadAgent(id: string): Promise<Agent> {
     starters: Array.isArray(config.starters) ? config.starters.map(String) : [],
     model: typeof config.model === 'string' ? config.model : undefined,
     feeds: Array.isArray(config.feeds) ? config.feeds : [],
+    tools,
     output: config.output === 'lesson' ? 'lesson' : 'chat',
     prompt,
   }

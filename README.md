@@ -26,6 +26,7 @@ HOST=127.0.0.1
 
 - Get a key from https://openrouter.ai/keys
 - `MODELS` are tried in order. Only `openrouter/free` and names ending in `:free` are accepted
+- Optional: add `HOME_TOWN=Your town, Country` so Weather knows where you live. It is sent to the AI model and the forecast service
 - `HOST=127.0.0.1` means this computer only. Docker ignores it and opens the app to your home network
 
 ## Add an agent
@@ -47,9 +48,10 @@ Make a folder in `agents/` with two files, then refresh the page:
 
 `model` is optional and is tried before the ones in `.env`. Paid models are ignored.
 
-Two optional extras in `agent.json`:
+Three optional extras in `agent.json`:
 
 - `"feeds": [{ "name": "BBC World", "url": "https://..." }]` gives the agent the latest headlines from those RSS feeds (refreshed every 10 minutes)
+- `"tools": ["weather"]` lets the agent look up live forecasts from Open-Meteo. Tools are defined in `server/tools.ts`
 - `"output": "lesson"` saves its HTML replies as pages in `lessons/`. Delete a file there to remove a lesson
 
 ## Run it on the Raspberry Pi with Docker
