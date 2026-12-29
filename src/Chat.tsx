@@ -49,6 +49,7 @@ export function Chat({ agent, user, reportId }: { agent: Agent; user: User; repo
   const request = useRef<AbortController | null>(null)
   const screen = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  const lastTop = useRef(0)
   const readNext = useRef(false)
   const [lessons, setLessons] = useState<Lesson[]>([])
   const busy = reply !== null
@@ -197,7 +198,10 @@ export function Chat({ agent, user, reportId }: { agent: Agent; user: User; repo
         aria-label={`Chat with ${agent.name}`}
         aria-busy={busy}
         onScroll={({ currentTarget: el }) => {
-          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+          // New text can arrive before this runs, so being far from the end is not enough to mean "scrolled up".
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) pinned.current = true
+          else if (el.scrollTop < lastTop.current) pinned.current = false
+          lastTop.current = el.scrollTop
         }}
       >
         {empty && (

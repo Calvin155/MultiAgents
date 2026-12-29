@@ -9,7 +9,7 @@ import { LESSON_HEADERS, LESSONS_DIR, listLessons } from './lessons.ts'
 import type { ChatMessage } from './openrouter.ts'
 import { research, startResearch } from './research.ts'
 import { runAgent } from './run.ts'
-import { startTasks, tasks } from './tasks.ts'
+import { AT_ONCE, startTasks, tasks } from './tasks.ts'
 
 const PORT = Number(process.env.PORT || 3001)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -27,6 +27,7 @@ app.get('/api/agents', async (_req, res) => {
   const { agents, problems } = await loadAgents()
   res.json({
     ready: Boolean(process.env.OPENROUTER_API_KEY),
+    slots: AT_ONCE,
     problems,
     agents: agents.map(({ id, name, tagline, color, starters, ideas, output }) => ({ id, name, tagline, color, starters, ideas, output })),
   })

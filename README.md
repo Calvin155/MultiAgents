@@ -25,7 +25,7 @@ Locked out? Run `node server/reset-password.ts <username>` to get a new password
 
 ## The Manager
 
-The first page is the Manager. Type a request or tap a ready-made prompt, and it becomes a task.
+The first page is the Manager, called Otto. To rename it, change `MANAGER_NAME` in `src/TopBar.tsx`. Type a request or tap a ready-made prompt, and it becomes a task.
 
 - The Manager picks the best agent. It can split a request with separate parts into up to four tasks
 - Up to three tasks run at the same time. The rest wait their turn. Set `TASKS_AT_ONCE` in `.env` to change that

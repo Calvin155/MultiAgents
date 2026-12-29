@@ -18,7 +18,7 @@ interface Task {
   prompt: string
 }
 
-const AT_ONCE = Math.max(1, Number(process.env.TASKS_AT_ONCE) || 3)
+export const AT_ONCE = Math.max(1, Number(process.env.TASKS_AT_ONCE) || 3)
 const TASK_LIMIT_MS = 20 * 60_000
 const MAX_WAITING = 10
 const MAX_SPLIT = 4

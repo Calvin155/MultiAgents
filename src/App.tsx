@@ -6,6 +6,7 @@ import { Login } from './Login.tsx'
 import { Manager, TaskPage } from './Manager.tsx'
 import { Research } from './Research.tsx'
 import { Shelf } from './Shelf.tsx'
+import { TopBar } from './TopBar.tsx'
 
 function subscribe(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
@@ -58,21 +59,24 @@ export function App() {
   const { user } = session
   if (hash === '#account') {
     return (
-      <Account
-        user={user}
-        onLogout={() => {
-          location.hash = '#/'
-          setSession({ user: null, setup: false })
-        }}
-      />
+      <>
+        <TopBar page="account" user={user} />
+        <Account
+          user={user}
+          onLogout={() => {
+            location.hash = '#/'
+            setSession({ user: null, setup: false })
+          }}
+        />
+      </>
     )
   }
-  if (hash === '#agents') return <Shelf roster={roster} user={user} />
+  if (hash === '#agents') return <><TopBar page="agents" user={user} /><Shelf roster={roster} /></>
   if (hash.startsWith('#task/')) return <TaskPage key={hash} id={hash.slice(6)} roster={roster} user={user} />
   // #/agent, or for research #/agent/report and #/agent/report/ask
   const [, agentId, reportId, action] = hash.split('/')
   const agent = roster.agents.find((a) => encodeURIComponent(a.id) === agentId)
-  if (!agent) return <Manager roster={roster} user={user} />
+  if (!agent) return <><TopBar page="manager" user={user} /><Manager roster={roster} /></>
   if (agent.output !== 'research') return <Chat key={agent.id} agent={agent} user={user} />
   if (reportId && action === 'ask') return <Chat key={hash} agent={agent} user={user} reportId={reportId} />
   return <Research agent={agent} reportId={reportId} />

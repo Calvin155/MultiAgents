@@ -25,19 +25,15 @@ export function Account({ user, onLogout }: { user: User; onLogout: () => void }
   const { error, run } = useAction()
   return (
     <main className="shelf account">
-      <header className="shelf-top">
-        <h1>{user.username}</h1>
-        <nav className="shelf-buttons">
-          <a className="key" href="#/">Back</a>
-          <button className="key" type="button" onClick={() => run(async () => { await send('POST', '/api/logout', {}); onLogout() })}>
-            Log out
-          </button>
-        </nav>
-      </header>
       {error && <p className="error" role="alert">{error}</p>}
       <Records />
       <Password />
       {user.role === 'owner' && <People />}
+      <section>
+        <button className="key" type="button" onClick={() => run(async () => { await send('POST', '/api/logout', {}); onLogout() })}>
+          Log out
+        </button>
+      </section>
     </main>
   )
 }

@@ -15,6 +15,8 @@ export interface Lesson {
 
 export interface Roster {
   ready: boolean
+  /** How many tasks can run at the same time */
+  slots: number
   problems: string[]
   agents: Agent[]
 }

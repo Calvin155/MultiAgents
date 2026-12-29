@@ -1,12 +1,10 @@
 import type { CSSProperties } from 'react'
-import type { Roster, User } from './api.ts'
-import { Header } from './Header.tsx'
+import type { Roster } from './api.ts'
 import { Sprite } from './Sprite.tsx'
 
-export function Shelf({ roster, user }: { roster: Roster; user: User }) {
+export function Shelf({ roster }: { roster: Roster }) {
   return (
     <main className="shelf">
-      <Header page="agents" user={user} />
       {!roster.ready && (
         <p className="notice">
           Agents can't reply yet. Add your OpenRouter key to the <code>.env</code> file and restart the app.
