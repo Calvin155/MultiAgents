@@ -1,7 +1,7 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { type Agent, fetchLessons, type Lesson, type Message, streamChat, type User } from './api.ts'
+import { type Agent, fetchLessons, type Lesson, type Message, send as post, streamChat, type User } from './api.ts'
 import { loadSettings, speak, spokenText, stopSpeaking, unlockSpeech } from './speech.ts'
 import { Sprite } from './Sprite.tsx'
 import { SpeakButton, VoiceSettings } from './Voice.tsx'
@@ -237,7 +237,7 @@ export function Chat({ agent, user, reportId }: { agent: Agent; user: User; repo
           ) : teaches && isHtml(message.content) ? (
             <p key={i} className="from-agent">This lesson wasn't finished, so it wasn't saved.</p>
           ) : (
-            <SpokenReply key={i} id={String(i)} text={message.content} notices={message.notices} />
+            <SpokenReply key={i} id={String(i)} text={message.content} notices={message.notices} save={{ agent: agent.id, question: messages[i - 1]?.content ?? '' }} />
           ),
         )}
         {busy &&
@@ -277,7 +277,39 @@ export function Chat({ agent, user, reportId }: { agent: Agent; user: User; repo
   )
 }
 
-export function SpokenReply({ id, text, notices = [] }: { id: string; text: string; notices?: string[] }) {
+interface SaveInfo {
+  agent: string
+  question: string
+}
+
+/** Keeps an answer on the server, so it can be opened from any device. */
+function SaveButton({ agent, question, answer }: SaveInfo & { answer: string }) {
+  const [state, setState] = useState<'ready' | 'saving' | 'saved'>('ready')
+  const [error, setError] = useState('')
+  async function save() {
+    setState('saving')
+    setError('')
+    try {
+      await post('POST', '/api/saved', { agent, question, answer })
+      setState('saved')
+    } catch (err) {
+      setError((err as Error).message)
+      setState('ready')
+    }
+  }
+  return (
+    <>
+      {state === 'saved' ? (
+        <span role="status">Saved. <a className="speak" href="#saved">See all</a></span>
+      ) : (
+        <button type="button" className="speak" disabled={state === 'saving'} onClick={save}>Save answer</button>
+      )}
+      {error && <span className="save-error" role="alert">{error}</span>}
+    </>
+  )
+}
+
+export function SpokenReply({ id, text, notices = [], save }: { id: string; text: string; notices?: string[]; save?: SaveInfo }) {
   const box = useRef<HTMLDivElement>(null)
   return (
     <div className="turn" ref={box}>
@@ -285,13 +317,16 @@ export function SpokenReply({ id, text, notices = [] }: { id: string; text: stri
       {notices.map((notice) => (
         <p key={notice} className="saved">{notice}{/^(Saved|Deleted) /.test(notice) && <>. <a href="#account">See all</a></>}</p>
       ))}
-      <SpeakButton
-        id={id}
-        getText={() => {
-          const reply = box.current?.querySelector('.from-agent')
-          return reply ? spokenText(reply) : ''
-        }}
-      />
+      <div className="reply-actions">
+        <SpeakButton
+          id={id}
+          getText={() => {
+            const reply = box.current?.querySelector('.from-agent')
+            return reply ? spokenText(reply) : ''
+          }}
+        />
+        {save && <SaveButton key={text} {...save} answer={text} />}
+      </div>
     </div>
   )
 }

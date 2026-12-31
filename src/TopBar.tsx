@@ -6,14 +6,14 @@ import { currentTheme, saveTheme } from './theme.ts'
 /** Change this to rename the Manager everywhere in the app. */
 export const MANAGER_NAME = 'Otto'
 
-export type Page = 'manager' | 'agents' | 'account'
+export type Page = 'manager' | 'agents' | 'saved' | 'account'
 
 /** The menu and page title. Wide screens show the menu along the top, phones behind a menu button. */
 export function TopBar({ page, user }: { page: Page; user: User }) {
   const [theme, setTheme] = useState(currentTheme)
   const drawer = useRef<HTMLDialogElement>(null)
   const other = theme === 'dark' ? 'light' : 'dark'
-  const title = { manager: MANAGER_NAME, agents: 'Pick an agent', account: user.username }[page]
+  const title = { manager: MANAGER_NAME, agents: 'Pick an agent', saved: 'Saved', account: user.username }[page]
 
   // Turning a phone sideways can bring the full menu back, so don't leave the drawer open over it.
   useEffect(() => {
@@ -30,6 +30,7 @@ export function TopBar({ page, user }: { page: Page; user: User }) {
     <>
       {link('manager', '#/', 'Manager')}
       {link('agents', '#agents', 'Agents')}
+      {link('saved', '#saved', 'Saved')}
       {link('account', '#account', user.username)}
       <button
         className="key"

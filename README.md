@@ -21,6 +21,12 @@ The owner adds accounts for other people from their account page, which opens fr
 Preferences, meals and workouts are saved per person in a SQLite database, `data/app.db`. Agents with a `memory` setting can read and add to them.
 They are sent to the AI model when you chat with those agents.
 
+"About you" on the account page is a short profile that every agent reads, to fit its answers to that person. Unlike the saved details above, agents with web access see it too, so keep private things out of it.
+
+The profile can learn. With "Learn from what I type" on, new messages are kept until a daily check, where an AI model suggests profile updates. That uses about 1 free request a day, and only if there are at least 3 new messages. Nothing is added until the person accepts it, and the messages are deleted after each check. It is off until each person switches it on, and never reads replies or web pages.
+
+"Save answer" under a reply keeps it on the Saved page, which works from any device. Chats themselves stay in the browser they were typed in.
+
 Locked out? Run `node server/reset-password.ts <username>` to get a new password. With Docker, put `docker compose exec app` in front.
 
 ## The Manager
@@ -42,7 +48,7 @@ One report runs at a time. A followed topic gets a new report every week.
 With Docker, searches use SearXNG, a private search service that starts beside the app. Without it, as on a laptop, only Wikipedia and Hacker News links are searched.
 Research topics are sent to the search sites and the AI models.
 
-Web pages can hide instructions meant to trick an AI, so agents with web access can't see saved personal information, can't reach the home network, and can only open links that came from you, a search or a news feed.
+Web pages can hide instructions meant to trick an AI, so agents with web access can't see saved preferences, meals and workouts, can't reach the home network, and can only open links that came from you, a search or a news feed.
 
 ## Free limits
 

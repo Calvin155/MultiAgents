@@ -62,6 +62,36 @@ const UPGRADES = [
      created_at INTEGER NOT NULL
    );
    CREATE INDEX tasks_by_user ON tasks (user_id, id);`,
+  `CREATE TABLE profiles (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     about TEXT NOT NULL
+   );
+   CREATE TABLE saved (
+     id INTEGER PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     agent_id TEXT NOT NULL,
+     question TEXT NOT NULL,
+     answer TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX saved_by_user ON saved (user_id, id);`,
+  `ALTER TABLE profiles ADD COLUMN learn INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE profiles ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE said (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     text TEXT NOT NULL
+   );
+   CREATE INDEX said_by_user ON said (user_id, id);
+   CREATE TABLE suggestions (
+     id INTEGER PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     replaces TEXT NOT NULL,
+     quote TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'added', 'dismissed'))
+   );
+   CREATE INDEX suggestions_by_user ON suggestions (user_id, id);`,
 ]
 
 const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }

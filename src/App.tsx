@@ -5,6 +5,7 @@ import { Chat } from './Chat.tsx'
 import { Login } from './Login.tsx'
 import { Manager, TaskPage } from './Manager.tsx'
 import { Research } from './Research.tsx'
+import { Saved, SavedPage } from './Saved.tsx'
 import { Shelf } from './Shelf.tsx'
 import { TopBar } from './TopBar.tsx'
 
@@ -72,6 +73,8 @@ export function App() {
     )
   }
   if (hash === '#agents') return <><TopBar page="agents" user={user} /><Shelf roster={roster} /></>
+  if (hash === '#saved') return <><TopBar page="saved" user={user} /><Saved roster={roster} /></>
+  if (hash.startsWith('#saved/')) return <SavedPage key={hash} id={hash.slice(7)} roster={roster} />
   if (hash.startsWith('#task/')) return <TaskPage key={hash} id={hash.slice(6)} roster={roster} user={user} />
   // #/agent, or for research #/agent/report and #/agent/report/ask
   const [, agentId, reportId, action] = hash.split('/')

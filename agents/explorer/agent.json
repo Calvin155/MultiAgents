@@ -1,0 +1,8 @@
+{
+  "name": "Explorer",
+  "tagline": "Travel planner: places worth seeing, local food and beer, and costs next to Ireland",
+  "color": "#e39be8",
+  "tools": ["web"],
+  "ideas": ["Suggest three European city breaks with great history and nature nearby", "Compare Lisbon, Krakow and Rome for cost and things to see", "Pick three European cities for local food and beer"],
+  "starters": ["I've booked a holiday, what should I see?", "Is Portugal cheap compared to Ireland?", "Plan four days in Rome", "What should I eat and drink in Prague?", "Where has great history and hiking?"]
+}

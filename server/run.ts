@@ -3,6 +3,7 @@ import { type User, UserError } from './auth.ts'
 import { type Lesson, saveLesson } from './lessons.ts'
 import { newsBriefing } from './news.ts'
 import { chat, type ChatEvent, type ChatMessage, freeModels } from './openrouter.ts'
+import { profileText } from './profile.ts'
 import { memoryText, memoryTools } from './records.ts'
 import { finishedReport } from './research.ts'
 import { TOOLS } from './tools.ts'
@@ -27,6 +28,8 @@ export type RunEvent =
 
 async function instructions({ agent, user, reportId, background }: Run): Promise<string> {
   const parts = [agent.prompt, `The date and time now is ${new Date().toString()}.`]
+  const profile = profileText(user.id)
+  if (profile) parts.push(profile)
   if (background) {
     parts.push(
       'This is a one-off background task. The person reads the result later and cannot answer questions now. If something is missing, make a sensible assumption, say what you assumed, and give a complete result.',

@@ -1,5 +1,5 @@
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react'
-import { type Agent, isActive, type Roster, send, type Task, type TaskResult, type User } from './api.ts'
+import { type Agent, isActive, type Profile, type Roster, send, type Task, type TaskResult, type User } from './api.ts'
 import { appendToChat, LessonCard, SpokenReply } from './Chat.tsx'
 import { stopSpeaking } from './speech.ts'
 import { Sprite } from './Sprite.tsx'
@@ -8,8 +8,8 @@ import { MANAGER_NAME } from './TopBar.tsx'
 const STATUS = { queued: 'Waiting', running: 'Working', done: 'Finished', failed: 'Failed', stopped: 'Stopped' }
 const POLL_MS = 3000
 
-const colour = (agent?: Agent) => ({ '--agent': agent?.color ?? '#f2b632' }) as CSSProperties
-const when = (time: number) => new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+export const colour = (agent?: Agent) => ({ '--agent': agent?.color ?? '#f2b632' }) as CSSProperties
+export const when = (time: number) => new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 /** Loads again every few seconds while there is something to watch, and when the app is reopened. */
 function useRefresh(load: () => unknown, active: boolean) {
@@ -35,6 +35,7 @@ export function Manager({ roster }: { roster: Roster }) {
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const [noticed, setNoticed] = useState(0)
 
   async function run(action?: () => Promise<unknown>) {
     try {
@@ -46,6 +47,10 @@ export function Manager({ roster }: { roster: Roster }) {
     }
   }
   useEffect(() => void run(), [])
+  useEffect(() => {
+    // Only a hint, so if it fails there is nothing to tell the person.
+    send<Profile>('GET', '/api/profile').then((p) => setNoticed(p.suggestions.length), () => {})
+  }, [])
   useRefresh(run, tasks?.some(isActive) ?? false)
 
   async function start(prompt: string, agent: string, then?: () => void) {
@@ -84,6 +89,11 @@ export function Manager({ roster }: { roster: Roster }) {
       {!roster.ready && (
         <p className="notice">
           Agents can't reply yet. Add your OpenRouter key to the <code>.env</code> file and restart the app.
+        </p>
+      )}
+      {noticed > 0 && (
+        <p className="notice">
+          {MANAGER_NAME} has {noticed === 1 ? 'a suggestion' : `${noticed} suggestions`} for your profile. <a href="#account">Take a look</a>
         </p>
       )}
 
@@ -293,7 +303,7 @@ export function TaskPage({ id, roster, user }: { id: string; roster: Roster; use
               {task.lesson ? (
                 <LessonCard id={`task-${id}`} lesson={task.lesson} html={task.result} />
               ) : (
-                task.result && <SpokenReply id={`task-${id}`} text={task.result} notices={task.notices} />
+                task.result && <SpokenReply id={`task-${id}`} text={task.result} notices={task.notices} save={agent && { agent: agent.id, question: task.prompt }} />
               )}
             </div>
           ) : (

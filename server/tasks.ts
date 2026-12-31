@@ -4,6 +4,7 @@ import { type User, UserError } from './auth.ts'
 import { db } from './db.ts'
 import type { Lesson } from './lessons.ts'
 import { DailyLimit } from './openrouter.ts'
+import { remember } from './learning.ts'
 import { askJson, withPatience } from './patience.ts'
 import { enqueue as enqueueResearch, stopResearch } from './research.ts'
 import { runAgent } from './run.ts'
@@ -223,12 +224,14 @@ tasks.post('/', async (req, res) => {
   if (prompt.length < 2) throw new UserError(400, 'Say what you need done.')
   if (prompt.length > 4000) throw new UserError(400, 'Keep the request under 4,000 characters.')
   const agentId = String(req.body?.agent ?? '')
-  if (agentId && !(await loadAgents()).agents.some((a) => a.id === agentId)) throw new UserError(404, 'That agent no longer exists.')
+  const { agents } = await loadAgents()
+  if (agentId && !agents.some((a) => a.id === agentId)) throw new UserError(404, 'That agent no longer exists.')
   const { waiting } = db
     .prepare("SELECT COUNT(*) AS waiting FROM tasks WHERE user_id = ? AND status IN ('queued', 'running')")
     .get(me(res)) as { waiting: number }
   if (waiting >= MAX_WAITING) throw new UserError(429, `You already have ${MAX_WAITING} tasks on the go. Let some finish first.`)
   const id = insert(me(res), agentId, prompt)
+  remember(me(res), prompt, agents)
   // Worth one try even when paused, in case credit has been added.
   pausedUntil = 0
   startWaiting()

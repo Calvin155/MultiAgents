@@ -57,6 +57,26 @@ export interface TaskResult extends Task {
   notices?: string[]
 }
 
+export interface Profile {
+  about: string
+  /** Whether the app may suggest updates from what they type */
+  learn: boolean
+  /** Messages it has not looked at yet */
+  unread: number
+  suggestions: { id: number; text: string; replaces: string; quote: string }[]
+}
+
+export interface SavedItem {
+  id: number
+  agent: string
+  question: string
+  /** The start of the answer */
+  preview: string
+  created_at: number
+}
+
+export type SavedAnswer = Omit<SavedItem, 'preview'> & { answer: string }
+
 export interface ResearchItem {
   id: number
   topic: string

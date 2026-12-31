@@ -5,10 +5,12 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { accounts } from './accounts.ts'
 import { loadAgents } from './agents.ts'
 import { requireUser, type User, UserError } from './auth.ts'
+import { profile, remember, startLearning } from './learning.ts'
 import { LESSON_HEADERS, LESSONS_DIR, listLessons } from './lessons.ts'
 import type { ChatMessage } from './openrouter.ts'
 import { research, startResearch } from './research.ts'
 import { runAgent } from './run.ts'
+import { saved } from './saved.ts'
 import { AT_ONCE, startTasks, tasks } from './tasks.ts'
 
 const PORT = Number(process.env.PORT || 3001)
@@ -22,6 +24,8 @@ app.use(express.json({ limit: '1mb' }))
 app.use('/api', accounts)
 app.use('/api/research', research)
 app.use('/api/tasks', tasks)
+app.use('/api/saved', saved)
+app.use('/api/profile', profile)
 
 app.get('/api/agents', async (_req, res) => {
   const { agents, problems } = await loadAgents()
@@ -73,6 +77,8 @@ app.post('/api/agents/:id/chat', async (req, res) => {
 
   try {
     const user = res.locals.user as User
+    const last = messages.at(-1)!
+    if (last.role === 'user') remember(user.id, last.content, agents)
     for await (const event of runAgent({ agent, user, messages, reportId: req.body?.report, signal: abort.signal })) send(event)
     res.end()
   } catch (err) {
@@ -101,6 +107,7 @@ app.listen(PORT, HOST, (err) => {
   if (err) throw err
   startResearch()
   startTasks()
+  startLearning()
   console.log(`Server on http://${HOST}:${PORT}`)
   if (!process.env.OPENROUTER_API_KEY) console.warn('OPENROUTER_API_KEY is empty: agents will load but cannot reply.')
 })

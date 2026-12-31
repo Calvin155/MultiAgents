@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { type Kind, type SavedRecord, send, type User } from './api.ts'
+import { type Kind, type Profile, type SavedRecord, send, type User } from './api.ts'
 
 const KINDS: { kind: Kind; heading: string; empty: string; hint: string }[] = [
   { kind: 'preference', heading: 'Preferences', empty: 'Nothing saved. Tell Chef, Coach or Sidekick what you like, or add it here.', hint: 'Allergic to peanuts' },
@@ -26,6 +26,7 @@ export function Account({ user, onLogout }: { user: User; onLogout: () => void }
   return (
     <main className="shelf account">
       {error && <p className="error" role="alert">{error}</p>}
+      <AboutYou />
       <Records />
       <Password />
       {user.role === 'owner' && <People />}
@@ -35,6 +36,129 @@ export function Account({ user, onLogout }: { user: User; onLogout: () => void }
         </button>
       </section>
     </main>
+  )
+}
+
+function AboutYou() {
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [draft, setDraft] = useState('')
+  const [done, setDone] = useState('')
+  const [looking, setLooking] = useState(false)
+  const { error, run } = useAction()
+
+  function show(next: Profile) {
+    setProfile(next)
+    setDraft(next.about)
+  }
+  useEffect(() => void run(async () => show(await send<Profile>('GET', '/api/profile'))), [])
+
+  const saveDraft = async () => show(await send<Profile>('POST', '/api/profile', { about: draft }))
+  const act = (action: () => Promise<void>) => {
+    setDone('')
+    run(action)
+  }
+
+  function answer(id: number, accept: boolean) {
+    act(async () => {
+      // Keep any edits that were not saved yet, since the reply brings back the stored profile.
+      if (draft !== profile?.about) await saveDraft()
+      show(await send<Profile>('POST', `/api/profile/suggestions/${id}`, { accept }))
+    })
+  }
+
+  async function look() {
+    setLooking(true)
+    setDone('')
+    await run(async () => {
+      const { added, ...next } = await send<Profile & { added: number }>('POST', '/api/profile/check', {})
+      setProfile(next)
+      setDone(added > 0 ? 'Found something. See the suggestions above.' : 'Nothing new this time.')
+    })
+    setLooking(false)
+  }
+
+  return (
+    <section>
+      <h2>About you</h2>
+      <p>
+        Every agent reads this and fits its answers to you. It is stored on this app's own server. It goes to the AI model with your
+        messages, and some agents search the web, so leave out anything private, such as your full name, address, health or money
+        details.
+      </p>
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          act(async () => {
+            await saveDraft()
+            setDone('Saved. Your agents will use this from now on.')
+          })
+        }}
+      >
+        <label>
+          Your interests, tastes, work and how you like answers
+          <textarea
+            rows={7}
+            maxLength={2000}
+            disabled={!profile}
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setDone('')
+            }}
+            placeholder="I live in Ireland. I like history, hiking and local food. Keep answers short."
+          />
+        </label>
+        <button className="key" type="submit" disabled={!profile}>Save</button>
+      </form>
+
+      {profile && profile.suggestions.length > 0 && (
+        <>
+          <h3>Suggested updates</h3>
+          <ul className="rows suggestions">
+            {profile.suggestions.map((s) => (
+              <li key={s.id}>
+                <div>
+                  {s.text}
+                  {s.replaces && <small>Replaces: {s.replaces}</small>}
+                  <small>You said: "{s.quote}"</small>
+                </div>
+                <span>
+                  <button type="button" className="key" aria-label={`Add: ${s.text}`} onClick={() => answer(s.id, true)}>Add</button>
+                  <button type="button" className="link" aria-label={`Dismiss: ${s.text}`} onClick={() => answer(s.id, false)}>Dismiss</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <div className="form">
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={!profile}
+            checked={profile?.learn ?? false}
+            onChange={(e) => {
+              const on = e.target.checked
+              act(async () => setProfile(await send<Profile>('POST', '/api/profile/learn', { on })))
+            }}
+          />
+          Learn from what I type
+        </label>
+        <p>
+          About once a day, an AI model reads your new messages and suggests updates. Nothing is added until you say so, and your
+          messages are deleted after each check.
+        </p>
+        {profile?.learn && (
+          <button type="button" className="key" disabled={looking || profile.unread === 0} onClick={look}>
+            {looking ? 'Looking' : profile.unread === 0 ? 'No new messages to check' : `Check ${profile.unread} new ${profile.unread === 1 ? 'message' : 'messages'} now`}
+          </button>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+        {done && <p role="status">{done}</p>}
+      </div>
+    </section>
   )
 }
 
@@ -60,7 +184,7 @@ function Records() {
 
   return (
     <section>
-      <h2>What the agents know about you</h2>
+      <h2>Saved details</h2>
       <p>Only you can see this list. The agents that use it send it to the AI model along with your messages.</p>
       <div className="tabs">
         {KINDS.map((k) => (
